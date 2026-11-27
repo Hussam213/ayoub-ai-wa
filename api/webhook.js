@@ -9,7 +9,7 @@ const hist = globalThis.__hist || (globalThis.__hist = new Map());
 const seen = globalThis.__seen || (globalThis.__seen = new Set());
 const bad = globalThis.__bad || (globalThis.__bad = {});
 
-async function ask(history) {
+async function ask(history, img) {
   let last = '';
   const key = process.env.GEMINI_KEY;
   const all = MODELS.every(m => (bad[m] || 0) > Date.now());
@@ -21,7 +21,7 @@ async function ask(history) {
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM + WA_NOTE }] },
-          contents: history.map(m => ({ role: m.role, parts: [{ text: m.text }] })),
+          contents: history.map((m, i) => ({ role: m.role, parts: (img && i === history.length - 1) ? [{ inline_data: { mime_type: img.mime, data: img.data } }, { text: m.text }] : [{ text: m.text }] })),
         }),
       });
       if (!r.ok) {
@@ -57,6 +57,18 @@ async function send(to, text, phoneId, uid) {
     });
     const rt = await r.text(); if (!r.ok) console.error('send failed', r.status, rt); else console.log('sent ok', rt.slice(0, 300));
   }
+}
+
+async function getImage(id) {
+  const h = { Authorization: 'Bearer ' + process.env.WA_TOKEN };
+  const mr = await fetch(GRAPH + id, { headers: h });
+  if (!mr.ok) throw new Error('media meta ' + mr.status);
+  const meta = await mr.json();
+  const r = await fetch(meta.url, { headers: h });
+  if (!r.ok) throw new Error('media dl ' + r.status);
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length > 12 * 1024 * 1024) throw new Error('too big');
+  return { mime: meta.mime_type || r.headers.get('content-type') || 'image/jpeg', data: buf.toString('base64') };
 }
 
 async function verifySig(raw, sig) {
@@ -99,10 +111,16 @@ export async function POST(request) {
         const from = phone || uid || c0.wa_id;
         if (!from) { console.error('no sender; msg keys', Object.keys(m).join(','), 'contact keys', Object.keys(c0).join(',')); continue; }
         let reply;
-        if (m.type === 'text' && m.text?.body) {
+        if ((m.type === 'text' && m.text?.body) || (m.type === 'image' && m.image?.id)) {
           const h = hist.get(from) || [];
-          h.push({ role: 'user', text: m.text.body });
-          try { reply = toWhatsApp(await ask(h.slice(-12))); }
+          let img = null, userText;
+          if (m.type === 'image') {
+            userText = (m.image.caption || '').trim() || 'اشرحلي الصورة دي وقولي إيه اللي فيها.';
+            try { img = await getImage(m.image.id); } catch (e) { console.error('image fetch failed', String(e.message || e)); }
+            if (!img) { await send(from, 'معرفتش أحمّل الصورة. ابعتها تاني أو اكتبلي سؤالك.', phoneId || process.env.PHONE_ID, phone ? '' : uid); continue; }
+            h.push({ role: 'user', text: userText + ' [المستخدم بعت صورة]' });
+          } else { userText = m.text.body; h.push({ role: 'user', text: userText }); }
+          try { reply = toWhatsApp(await ask(h.slice(-12), img)); }
           catch { reply = 'حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'; h.pop(); }
           if (!reply.startsWith('حصل ضغط')) { h.push({ role: 'model', text: reply }); }
           hist.set(from, h.slice(-12));
