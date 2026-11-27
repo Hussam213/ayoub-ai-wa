@@ -2,6 +2,7 @@
 import { loadMem, saveMem, compact, ask, liteText } from '../lib/brain.js';
 import { recordUse } from '../lib/stats.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { LOGO_B64 } from '../lib/logo.js';
 
 const TG_NOTE = '\n\nتنسيق الرد: الرد هيتبعت على تيليجرام كنص عادي، فاستخدم "- " للقوائم ومن غير ** أو # أو جداول أو علامات backtick. الفقرات قصيرة وواضحة.';
 const seen = globalThis.__tgseen || (globalThis.__tgseen = new Set());
@@ -41,6 +42,21 @@ async function getPhoto(fileId) {
 export async function GET(request) {
   const u = new URL(request.url);
   if (!process.env.TG_TOKEN) return new Response('Telegram bot is not configured yet', { status: 200 });
+  if (u.searchParams.get('setup') === 'profile') {
+    const site = 'https://hussam213.github.io/ayoub-ai/';
+    const out = {};
+    out.name = await call('setMyName', { name: 'Ayoub Ai' });
+    out.about = await call('setMyShortDescription', { short_description: 'مساعدك الذكي المجاني من HUSSAM AYOUB - ' + site });
+    out.desc = await call('setMyDescription', { description: 'Ayoub Ai مساعد ذكاء اصطناعي مجاني من تطوير HUSSAM AYOUB. اسألني في أي حاجة، أو ابعتلي صورة أو رابط وأنا أشرحه.\n\nالموقع: ' + site });
+    try {
+      const fd = new FormData();
+      fd.append('photo', JSON.stringify({ type: 'static', photo: 'attach://logo' }));
+      fd.append('logo', new Blob([Buffer.from(LOGO_B64, 'base64')], { type: 'image/jpeg' }), 'logo.jpg');
+      const r = await fetch(api('setMyProfilePhoto'), { method: 'POST', body: fd, signal: AbortSignal.timeout(15000) });
+      out.photo = (await r.text()).slice(0, 300);
+    } catch (e) { out.photo = 'err ' + String(e.message || e).slice(0, 100); }
+    return new Response(JSON.stringify(out), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
   if (u.searchParams.get('setup') === '1') {
     // idempotent: points Telegram at this endpoint with a secret derived from the token
     const out = await call('setWebhook', { url: 'https://' + (request.headers.get('host') || 'ayoub-ai-wa.vercel.app') + '/api/telegram', secret_token: secretOf(), allowed_updates: ['message'], drop_pending_updates: true });
