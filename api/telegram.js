@@ -151,6 +151,7 @@ export async function POST(request) {
     const owner = await ownerId();
     const isOwner = !!owner && owner === m.from.id;
     const rawAll = m.text || m.caption || '';
+    if (grp && /^\/claim\b/i.test(rawAll)) { await send(chat, 'ابعت /claim وبعده الكود في شات خاص معايا، مش في الجروب.', m.message_id); return new Response('ok', { status: 200 }); }
     if (!grp) {
       const cl = /^\/claim(?:@\w+)?\s+([0-9a-f]{20})\s*$/i.exec(rawAll);
       if (cl) {
@@ -161,6 +162,7 @@ export async function POST(request) {
         return new Response('ok', { status: 200 });
       }
     }
+    let addressedPost = false;
     if (isOwner) {
       const clean = rawAll.replace(new RegExp('@' + String(me?.username || 'x'), 'ig'), '').trim();
       const addressed = !grp || clean !== rawAll.trim() || /^\/(post|groups)/i.test(rawAll) || m.reply_to_message?.from?.id === me?.id;
@@ -170,12 +172,25 @@ export async function POST(request) {
         await send(chat, names.length ? 'الجروبات اللي البوت فيها:\n' + names.join('\n') : 'مفيش جروبات متسجلة لسه. ابعت أي رسالة في الجروب أو ضيف البوت تاني.');
         return new Response('ok', { status: 200 });
       }
-      const pm = addressed ? POST_RX.exec(clean.replace(/^\/post(?:@\w+)?\s*/i, 'post ')) : null;
-      if (pm) {
-        const want = norm(pm[1]);
-        const body = pm[2].trim();
+      const VERB = /^\s*\/?(?:post|publish|انشر|انشري|انشرلي|بوست)(?:@\w+)?(?=[\s:：]|$)\s*/i;
+      const isPost = VERB.test(clean);
+      if (isPost && !addressed && grp) addressedPost = true;
+      if (isPost && (addressed || grp)) {
+        let rest = clean.replace(VERB, '').trim();
         const gj = await readJson('tg/groups.json', { groups: {} });
         const list = Object.entries(gj.groups).map(([id, g]) => ({ id, title: g.title }));
+        let want = '', body = '';
+        const PREP = /^(?:في|فى|ف|ل|لـ|to|in)\s+/i;
+        const hasPrep = PREP.test(rest);
+        const rest2 = rest.replace(PREP, '').replace(/^(?:الجروب|جروب|مجموعة|group)\s+/i, '').trim();
+        const byLen = list.slice().sort((x, y) => y.title.length - x.title.length);
+        const hit = byLen.find(g => norm(g.title).length > 1 && rest2.toLowerCase().startsWith(norm(g.title)));
+        const colon = /^([^:：]+?)\s*[:：]\s*([\s\S]+)$/.exec(rest2);
+        if (hit) { want = norm(hit.title); body = rest2.slice(want.length).replace(/^[\s:：\-]+/, '').trim(); }
+        else if (hasPrep && colon) { want = norm(colon[1]); body = colon[2].trim(); }
+        else { body = rest2.replace(/^[:：]\s*/, '').trim(); }
+        console.log('tg owner post', grp ? 'group' : 'private', 'want=' + want.length, 'body=' + body.length, 'groups=' + list.length);
+        if (!body) { await send(chat, 'اكتب النص بعد الأمر، مثال: انشر في اسم الجروب: النص', grp ? m.message_id : 0); return new Response('ok', { status: 200 }); }
         let target = null;
         if (want) {
           const hits = list.filter(g => norm(g.title).includes(want) || want.includes(norm(g.title)));
