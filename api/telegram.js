@@ -57,6 +57,11 @@ export async function GET(request) {
     } catch (e) { out.photo = 'err ' + String(e.message || e).slice(0, 100); }
     return new Response(JSON.stringify(out), { status: 200, headers: { 'content-type': 'application/json' } });
   }
+  if (u.searchParams.get('setup') === 'info') {
+    const me = JSON.parse(await call('getMe', {}) || '{}').result || {};
+    const wi = JSON.parse(await call('getWebhookInfo', {}) || '{}').result || {};
+    return new Response(JSON.stringify({ username: me.username, name: me.first_name, webhook: wi.url, pending: wi.pending_update_count, last_error: wi.last_error_message || null }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
   if (u.searchParams.get('setup') === '1') {
     // idempotent: points Telegram at this endpoint with a secret derived from the token
     const out = await call('setWebhook', { url: 'https://' + (request.headers.get('host') || 'ayoub-ai-wa.vercel.app') + '/api/telegram', secret_token: secretOf(), allowed_updates: ['message'], drop_pending_updates: true });
