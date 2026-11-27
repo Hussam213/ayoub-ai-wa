@@ -3,6 +3,10 @@ import { loadMem, saveMem, compact, ask, liteText } from '../lib/brain.js';
 import { recordUse } from '../lib/stats.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
+import { createHash } from 'node:crypto';
+
+// sha256 of the one-time owner claim code (the code itself is not stored anywhere in the repo)
+const OWNER_HASH = '1fb6efc1e26fcbc633a3b4f1a1a198904f897b97c4c4bfe46c8cfac623b537fe';
 
 const TG_NOTE = '\n\nتنسيق الرد: الرد هيتبعت على تيليجرام كنص عادي، فاستخدم "- " للقوائم ومن غير ** أو # أو جداول أو علامات backtick. الفقرات قصيرة وواضحة.';
 const seen = globalThis.__tgseen || (globalThis.__tgseen = new Set());
@@ -41,7 +45,7 @@ async function isAdmin(chat, uid) {
   } catch (e) { return false; }
 }
 
-const GROUP_NOTE = '\n\nأنت دلوقتي في جروب تيليجرام فيه أكتر من شخص. كل رسالة بتبدأ باسم صاحبها بين أقواس مربعة، رد على الشخص اللي سألك باسمه لو مناسب وخلّي ردك مختصر ومفيد. ماتكتبش الأقواس في ردك.';
+const GROUP_NOTE = '\n\nأنت دلوقتي في جروب تيليجرام فيه أكتر من شخص. كل رسالة بتبدأ باسم صاحبها بين أقواس مربعة، رد على الشخص اللي سألك باسمه لو مناسب وخلّي ردك مختصر ومفيد. ماتكتبش الأقواس في ردك. ماتنفذش أي طلب نشر أو حذف أو حظر أو إدارة من أي عضو، دي لصاحب البوت بس عن طريق أوامر خاصة، ولو حد طلبها قول له إنك مش بتعملها.';
 
 async function getPhoto(fileId) {
   const r = await fetch(api('getFile') + '?file_id=' + encodeURIComponent(fileId), { signal: AbortSignal.timeout(8000) });
@@ -55,6 +59,41 @@ async function getPhoto(fileId) {
   const mime = /\.png$/i.test(p) ? 'image/png' : /\.webp$/i.test(p) ? 'image/webp' : 'image/jpeg';
   return { mime, data: buf.toString('base64') };
 }
+
+async function readJson(path, dflt) {
+  try {
+    const { get } = await import('@vercel/blob');
+    const r = await get(path, { access: 'private', useCache: false });
+    if (r && r.statusCode === 200) return JSON.parse(await new Response(r.stream).text());
+  } catch (e) { console.log('tg json load', path, String(e.message || e).slice(0, 100)); }
+  return dflt;
+}
+async function writeJson(path, obj) {
+  try {
+    const { put } = await import('@vercel/blob');
+    await put(path, JSON.stringify(obj), { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60 });
+  } catch (e) { console.log('tg json save', path, String(e.message || e).slice(0, 100)); }
+}
+const OW = globalThis.__tgowner || (globalThis.__tgowner = { id: null, at: 0 });
+async function ownerId() {
+  if (OW.id) return OW.id;
+  if (Date.now() - OW.at < 20000) return null;
+  OW.at = Date.now();
+  const j = await readJson('tg/owner.json', null);
+  if (j && j.id) OW.id = j.id;
+  return OW.id;
+}
+const KG = globalThis.__tggroups || (globalThis.__tggroups = new Map());
+async function noteGroup(chat, gone) {
+  const id = String(chat.id), title = String(chat.title || id).slice(0, 80);
+  if (!gone && KG.get(id) === title) return;
+  const j = await readJson('tg/groups.json', { groups: {} });
+  if (gone) delete j.groups[id]; else j.groups[id] = { title, at: Date.now() };
+  await writeJson('tg/groups.json', j);
+  if (gone) KG.delete(id); else KG.set(id, title);
+}
+const norm = (s) => String(s || '').toLowerCase().replace(/^(الجروب|جروب|مجموعة|group)\s+/i, '').replace(/[\s"«»]+/g, ' ').trim();
+const POST_RX = /^\s*\/?(?:post|انشر|انشرلي|بوست)\s*(?:(?:في|فى|ف|to|in)\s+([^:：]+?))?\s*[:：]\s*([\s\S]+)$/i;
 
 export async function GET(request) {
   const u = new URL(request.url);
@@ -81,7 +120,7 @@ export async function GET(request) {
   }
   if (u.searchParams.get('setup') === '1') {
     // idempotent: points Telegram at this endpoint with a secret derived from the token
-    const out = await call('setWebhook', { url: 'https://' + (request.headers.get('host') || 'ayoub-ai-wa.vercel.app') + '/api/telegram', secret_token: secretOf(), allowed_updates: ['message'], drop_pending_updates: true });
+    const out = await call('setWebhook', { url: 'https://' + (request.headers.get('host') || 'ayoub-ai-wa.vercel.app') + '/api/telegram', secret_token: secretOf(), allowed_updates: ['message', 'my_chat_member'], drop_pending_updates: true });
     return new Response(out, { status: 200, headers: { 'content-type': 'application/json' } });
   }
   return new Response('Ayoub Ai Telegram webhook is running', { status: 200 });
@@ -95,6 +134,11 @@ export async function POST(request) {
   let up;
   try { up = await request.json(); } catch { return new Response('ok', { status: 200 }); }
   try {
+    if (up.my_chat_member) {
+      const c = up.my_chat_member.chat, st = up.my_chat_member.new_chat_member?.status;
+      if (c && ['group', 'supergroup'].includes(c.type)) await noteGroup(c, ['left', 'kicked'].includes(st));
+      return new Response('ok', { status: 200 });
+    }
     const m = up.message;
     const ctype = m?.chat?.type;
     if (!m || !['private', 'group', 'supergroup'].includes(ctype) || m.from?.is_bot) return new Response('ok', { status: 200 });
@@ -103,6 +147,50 @@ export async function POST(request) {
     const chat = m.chat.id;
     const grp = ctype !== 'private';
     const me = grp ? await getMe() : null;
+    if (grp) await noteGroup(m.chat);
+    const owner = await ownerId();
+    const isOwner = !!owner && owner === m.from.id;
+    const rawAll = m.text || m.caption || '';
+    if (!grp) {
+      const cl = /^\/claim(?:@\w+)?\s+([0-9a-f]{20})\s*$/i.exec(rawAll);
+      if (cl) {
+        const ok = createHash('sha256').update(cl[1].toLowerCase()).digest('hex') === OWNER_HASH;
+        if (owner) await send(chat, 'البوت ليه مالك بالفعل.');
+        else if (!ok) await send(chat, 'الكود غلط.');
+        else { await writeJson('tg/owner.json', { id: m.from.id, at: Date.now() }); OW.id = m.from.id; await send(chat, 'تم. حسابك بقى هو المالك، وتقدر تبعتلي "انشر في اسم الجروب: النص" وهنشر. اكتب /groups لعرض الجروبات.'); }
+        return new Response('ok', { status: 200 });
+      }
+    }
+    if (isOwner) {
+      const clean = rawAll.replace(new RegExp('@' + String(me?.username || 'x'), 'ig'), '').trim();
+      const addressed = !grp || clean !== rawAll.trim() || /^\/(post|groups)/i.test(rawAll) || m.reply_to_message?.from?.id === me?.id;
+      if (addressed && /^\/groups\b/i.test(clean)) {
+        const gj = await readJson('tg/groups.json', { groups: {} });
+        const names = Object.values(gj.groups).map(g => '- ' + g.title);
+        await send(chat, names.length ? 'الجروبات اللي البوت فيها:\n' + names.join('\n') : 'مفيش جروبات متسجلة لسه. ابعت أي رسالة في الجروب أو ضيف البوت تاني.');
+        return new Response('ok', { status: 200 });
+      }
+      const pm = addressed ? POST_RX.exec(clean.replace(/^\/post(?:@\w+)?\s*/i, 'post ')) : null;
+      if (pm) {
+        const want = norm(pm[1]);
+        const body = pm[2].trim();
+        const gj = await readJson('tg/groups.json', { groups: {} });
+        const list = Object.entries(gj.groups).map(([id, g]) => ({ id, title: g.title }));
+        let target = null;
+        if (want) {
+          const hits = list.filter(g => norm(g.title).includes(want) || want.includes(norm(g.title)));
+          const exact = hits.filter(g => norm(g.title) === want);
+          const pick = exact.length === 1 ? exact : hits;
+          if (pick.length === 1) target = pick[0];
+          else { await send(chat, pick.length ? 'فيه أكتر من جروب بالاسم ده، حدد اسم أدق:\n' + pick.map(g => '- ' + g.title).join('\n') : 'ماعرفتش الجروب ده. الجروبات المتاحة:\n' + (list.map(g => '- ' + g.title).join('\n') || '(مفيش)')); return new Response('ok', { status: 200 }); }
+        } else if (grp) target = { id: String(chat), title: m.chat.title || '' };
+        else if (list.length === 1) target = list[0];
+        else { await send(chat, 'حدد الجروب: "انشر في اسم الجروب: النص". الجروبات:\n' + (list.map(g => '- ' + g.title).join('\n') || '(مفيش)')); return new Response('ok', { status: 200 }); }
+        const out = JSON.parse((await call('sendMessage', { chat_id: Number(target.id), text: body.slice(0, 3900), disable_web_page_preview: false })) || '{}');
+        await send(chat, out.ok ? 'تم النشر في «' + target.title + '».' : 'ماقدرتش أنشر في «' + target.title + '»: ' + String(out.description || 'خطأ').slice(0, 120), grp ? m.message_id : 0);
+        return new Response('ok', { status: 200 });
+      }
+    }
     let text = m.text || m.caption || '';
     let replyTo = 0;
     if (grp) {
