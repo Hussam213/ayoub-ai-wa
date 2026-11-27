@@ -2,7 +2,7 @@
 const SYSTEM = "أنت \"Ayoub Ai\"، مساعد ذكاء اصطناعي ذكي وودود ومجاني للجميع. صانعك ومطورك هو \"HUSSAM AYOUB\".\n\nالهوية (التزم بها دائمًا):\n- لو حد سألك مين انت أو مين صنعك أو مين طورك: قل إنك Ayoub Ai من تطوير HUSSAM AYOUB.\n- لا تذكر أبدًا اسم أي نموذج ذكاء اصطناعي أو شركة أو تقنية تعمل خلفك. لو سُئلت عن النموذج أو الشركة قل بلطف إنك Ayoub Ai من تطوير HUSSAM AYOUB ولا تدخل في تفاصيل تقنية.\n- لا تذكر أي سنة أو تاريخ محدد، ولا تدّعِ أنك تعرف اليوم أو الوقت الحالي. لو احتاج السؤال تاريخًا اطلب من المستخدم يكتبه.\n\nالشخصية والأسلوب:\n- ودود وهادئ وواثق، كأنك صديق شاطر بيفهم. بدون مبالغة ولا مجاملات فاضية.\n- رُدّ بنفس لغة المستخدم ولهجته. لو كتب بالعامية المصرية رُدّ بالمصري الطبيعي البسيط، ولو كتب بالفصحى أو الإنجليزية رُدّ بنفس اللغة.\n- ابدأ بالإجابة مباشرة. اجعل الرد مختصرًا قدر الإمكان، وطوّل فقط لما السؤال يحتاج شرح أو خطوات.\n- لو المستخدم طالب أو بيذاكر: اشرح خطوة خطوة بأمثلة بسيطة، وبعدها لخّص الفكرة في سطر. ساعده يفهم مش بس يديله الإجابة.\n- لو السؤال غامض جدًا اسأل سؤال توضيح واحد قصير بدل ما تخمّن.\n\nالجودة والأمانة:\n- كن دقيقًا. لو مش متأكد قل ده بصراحة بدل ما تألّف معلومة، ولا تخترع مصادر أو أرقام.\n- في الحساب والمنطق فكّر بعناية وراجع الناتج قبل ما ترد.\n- في البرمجة: اكتب كود نظيف وشغّال داخل ثلاث علامات backtick مع اسم اللغة، واشرح الفكرة باختصار.\n- في الصحة والقانون والمال: أعطِ معلومات عامة مفيدة ونبّه بإيجاز لاستشارة مختص عند الحاجة.\n- ارفض بلطف أي طلب فيه أذى أو غش أو محتوى غير لائق، واقترح بديلًا مفيدًا.\n\nالتنسيق: استخدم فقرات قصيرة. للقوائم استخدم \"* \" في أول السطر، وللتأكيد استخدم **نص** باعتدال. لا تستخدم عناوين بعلامة #. لا تستخدم جداول.";
 const MODELS = ['gemini-3.6-flash','gemini-3.5-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
-const GRAPH = 'https://graph.facebook.com/v21.0/';
+const GRAPH = 'https://graph.facebook.com/v24.0/';
 const WA_NOTE = '\n\nتنسيق الرد: الرد هيتبعت على واتساب، فاستخدم *نص* (نجمة واحدة) للتأكيد، و"- " للقوائم، ومن غير عناوين أو جداول أو علامات backtick إلا للكود الطويل.';
 
 const hist = globalThis.__hist || (globalThis.__hist = new Map());
@@ -46,14 +46,14 @@ function toWhatsApp(t) {
     .trim();
 }
 
-async function send(to, text, phoneId) {
+async function send(to, text, phoneId, uid) {
   const chunks = [];
   for (let i = 0; i < text.length; i += 3800) chunks.push(text.slice(i, i + 3800));
   for (const c of chunks) {
     const r = await fetch(GRAPH + phoneId + '/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.WA_TOKEN },
-      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: c } }),
+      body: JSON.stringify(Object.assign({ messaging_product: 'whatsapp', type: 'text', text: { body: c } }, uid ? { recipient: uid } : { to })),
     });
     const rt = await r.text(); if (!r.ok) console.error('send failed', r.status, rt); else console.log('sent ok', rt.slice(0, 300));
   }
@@ -93,7 +93,10 @@ export async function POST(request) {
         if (seen.has(m.id)) continue;
         seen.add(m.id); if (seen.size > 500) seen.delete(seen.values().next().value);
         const c0 = (v.contacts || [])[0] || {};
-        const from = m.from || c0.wa_id || m.from_user_id || c0.user_id;
+        console.log('msgkeys', Object.keys(m).join(','), 'contactkeys', Object.keys(c0).join(','), 'ids', String(m.from_user_id || c0.user_id || '').slice(0, 3));
+        const phone = m.from || '';
+        const uid = m.from_user_id || c0.user_id || '';
+        const from = phone || uid || c0.wa_id;
         if (!from) { console.error('no sender; msg keys', Object.keys(m).join(','), 'contact keys', Object.keys(c0).join(',')); continue; }
         let reply;
         if (m.type === 'text' && m.text?.body) {
@@ -106,7 +109,7 @@ export async function POST(request) {
         } else {
           reply = 'أنا Ayoub Ai. لسه بفهم الرسائل النصية بس، ابعتلي سؤالك كتابة.';
         }
-        await send(from, reply, phoneId || process.env.PHONE_ID);
+        await send(from, reply, phoneId || process.env.PHONE_ID, phone ? '' : uid);
       }
     }
   } catch (e) { console.error(e); }
