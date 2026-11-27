@@ -5,7 +5,60 @@ const BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 const GRAPH = 'https://graph.facebook.com/v24.0/';
 const WA_NOTE = '\n\nتنسيق الرد: الرد هيتبعت على واتساب، فاستخدم *نص* (نجمة واحدة) للتأكيد، و"- " للقوائم، ومن غير عناوين أو جداول أو علامات backtick إلا للكود الطويل.';
 
-const hist = globalThis.__hist || (globalThis.__hist = new Map());
+const MEM = globalThis.__mem || (globalThis.__mem = new Map());
+const MAX_TURNS = 60, MAX_CHARS = 40000, KEEP_TURNS = 24, MAX_SUMMARY = 3000;
+
+async function loadMem(key) {
+  if (MEM.has(key)) return MEM.get(key);
+  let m = { summary: '', turns: [], u: 0 };
+  try {
+    const { get } = await import('@vercel/blob');
+    const r = await get('wa/' + key + '.json', { access: 'private', useCache: false });
+    if (r && r.statusCode === 200) {
+      const j = JSON.parse(await new Response(r.stream).text());
+      if (j && Array.isArray(j.turns)) m = { summary: j.summary || '', turns: j.turns, u: j.u || 0 };
+    }
+  } catch (e) { console.log('mem load', String(e.message || e).slice(0, 120)); }
+  MEM.set(key, m);
+  return m;
+}
+
+async function saveMem(key, m) {
+  m.u = Date.now();
+  try {
+    const { put } = await import('@vercel/blob');
+    await put('wa/' + key + '.json', JSON.stringify(m), { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60 });
+  } catch (e) { console.log('mem save', String(e.message || e).slice(0, 160)); }
+}
+
+async function liteText(prompt, parts) {
+  const key = process.env.GEMINI_KEY;
+  for (const model of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']) {
+    try {
+      const r = await fetch(BASE + model + ':generateContent', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ contents: [{ role: 'user', parts: (parts || []).concat([{ text: prompt }]) }] }),
+      });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const t = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+      if (t) return t;
+    } catch (e) { /* try next */ }
+  }
+  return '';
+}
+
+async function compact(m) {
+  const chars = m.turns.reduce((a, t) => a + t.text.length, 0);
+  if (m.turns.length <= MAX_TURNS && chars <= MAX_CHARS) return;
+  const old = m.turns.slice(0, Math.max(0, m.turns.length - KEEP_TURNS));
+  const rest = m.turns.slice(old.length);
+  const transcript = old.map(t => (t.role === 'user' ? 'المستخدم: ' : 'Ayoub Ai: ') + t.text).join('\n').slice(-30000);
+  const sum = await liteText('أنت بتدير ذاكرة طويلة المدى لمساعد واتساب. الملخص الحالي:\n' + (m.summary || '(فاضي)') + '\n\nمحادثات جديدة قديمة هتتضاف للذاكرة:\n' + transcript + '\n\nاكتب ملخص محدّث بالعربي (بحد أقصى ' + MAX_SUMMARY + ' حرف) يحتفظ بكل الحقائق المهمة عن المستخدم: الاسم، الدراسة، الاهتمامات، المشاريع، التفضيلات، الأهداف، أي معلومة شخصية قالها، وأهم اللي اتناقش (بما فيها وصف الصور). بدون مقدمات.');
+  if (sum) m.summary = sum.slice(0, MAX_SUMMARY);
+  m.turns = rest;
+}
 const seen = globalThis.__seen || (globalThis.__seen = new Set());
 const bad = globalThis.__bad || (globalThis.__bad = {});
 
@@ -13,7 +66,7 @@ const URL_RX = /(https?:\/\/|www\.)\S+/i;
 const SEARCH_RX = /(آخر|اخر|أخبار|اخبار|خبر|النهاردة|النهارده|دلوقتي|حاليا|حالياً|سعر|اسعار|أسعار|طقس|الطقس|نتيجة|نتايج|مباراة|ماتش|latest|news|today|price|weather|score|search|ابحث|دور على|بحث)/i;
 const WEB_NOTE = '\n\nلو فيه رابط أو معلومات من الإنترنت اتجابت ليك، اعتمد عليها وماتألفش. لو الصفحة ماتفتحتش قول ده بصراحة.';
 
-async function ask(history, img) {
+async function ask(history, img, summary) {
   let last = '';
   const key = process.env.GEMINI_KEY;
   const lastText = history.length ? history[history.length - 1].text : '';
@@ -26,7 +79,7 @@ async function ask(history, img) {
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     signal: AbortSignal.timeout(img ? 20000 : 25000),
     body: JSON.stringify(Object.assign({
-      systemInstruction: { parts: [{ text: SYSTEM + WA_NOTE + (useTools ? WEB_NOTE : '') }] },
+      systemInstruction: { parts: [{ text: SYSTEM + WA_NOTE + (summary ? '\n\nذاكرتك الطويلة عن المستخدم وعن محادثاتكم القديمة (استخدمها بشكل طبيعي عند اللزوم، وماتقولش إنك قريت ملخص):\n' + summary : '') + (useTools ? WEB_NOTE : '') }] },
       contents: history.map((m, i) => ({ role: m.role, parts: (img && i === history.length - 1) ? [{ inline_data: { mime_type: img.mime, data: img.data } }, { text: m.text }] : [{ text: m.text }] })),
     }, useTools ? { tools } : {})),
   });
@@ -123,9 +176,11 @@ export async function POST(request) {
         const uid = m.from_user_id || c0.user_id || '';
         const from = phone || uid || c0.wa_id;
         if (!from) { console.error('no sender; msg keys', Object.keys(m).join(','), 'contact keys', Object.keys(c0).join(',')); continue; }
-        let reply;
+        let reply, sentAlready = false;
         if ((m.type === 'text' && m.text?.body) || (m.type === 'image' && m.image?.id)) {
-          const h = hist.get(from) || [];
+          const mkey = String(uid || phone || from).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80);
+          const mem = await loadMem(mkey);
+          const h = mem.turns;
           let img = null, userText;
           if (m.type === 'image') {
             userText = (m.image.caption || '').trim() || 'اشرحلي الصورة دي وقولي إيه اللي فيها.';
@@ -134,15 +189,23 @@ export async function POST(request) {
             if (!img) { await send(from, 'معرفتش أحمّل الصورة. ابعتها تاني أو اكتبلي سؤالك.', phoneId || process.env.PHONE_ID, phone ? '' : uid); continue; }
             h.push({ role: 'user', text: userText + ' [المستخدم بعت صورة]' });
           } else { userText = m.text.body; h.push({ role: 'user', text: userText }); }
+          let failed = false;
           const t1 = Date.now();
-          try { reply = toWhatsApp(await ask(h.slice(-12), img)); console.log('timing ask ms', Date.now() - t1, img ? 'image' : 'text'); }
-          catch { reply = 'حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'; h.pop(); }
+          try { reply = toWhatsApp(await ask(h, img, mem.summary)); console.log('timing ask ms', Date.now() - t1, img ? 'image' : 'text'); }
+          catch { reply = 'حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'; h.pop(); failed = true; }
           if (!reply.startsWith('حصل ضغط')) { h.push({ role: 'model', text: reply }); }
-          hist.set(from, h.slice(-12));
+          if (!failed) { await send(from, reply, phoneId || process.env.PHONE_ID, phone ? '' : uid); sentAlready = true; }
+          if (img && !failed) {
+            const d = await liteText('وصّف الصورة دي بالتفصيل في 2 إلى 3 جمل بالعربي (الأشخاص، الأشياء، أي نص مكتوب بنصه، الألوان، السياق). بدون مقدمات.', [{ inline_data: { mime_type: img.mime, data: img.data } }]);
+            const ui = h.length - 2;
+            if (d && ui >= 0 && h[ui].role === 'user') h[ui].text = userText + ' [المستخدم بعت صورة، وصفها: ' + d.slice(0, 600) + ']';
+          }
+          await compact(mem);
+          await saveMem(mkey, mem);
         } else {
           reply = 'أنا Ayoub Ai. لسه بفهم الرسائل النصية بس، ابعتلي سؤالك كتابة.';
         }
-        await send(from, reply, phoneId || process.env.PHONE_ID, phone ? '' : uid);
+        if (!sentAlready) await send(from, reply, phoneId || process.env.PHONE_ID, phone ? '' : uid);
       }
     }
   } catch (e) { console.error(e); }
