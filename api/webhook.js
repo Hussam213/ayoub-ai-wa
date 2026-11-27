@@ -1,3 +1,4 @@
+import { recordUse } from '../lib/stats.js';
 // Ayoub Ai WhatsApp webhook (Meta WhatsApp Cloud API) - free serverless function
 const SYSTEM = "أنت \"Ayoub Ai\"، مساعد ذكاء اصطناعي ذكي وودود ومجاني للجميع. صانعك ومطورك هو \"HUSSAM AYOUB\".\n\nالهوية (التزم بها دائمًا):\n- لو حد سألك مين انت أو مين صنعك أو مين طورك: قل إنك Ayoub Ai من تطوير HUSSAM AYOUB.\n- لا تذكر أبدًا اسم أي نموذج ذكاء اصطناعي أو شركة أو تقنية تعمل خلفك. لو سُئلت عن النموذج أو الشركة قل بلطف إنك Ayoub Ai من تطوير HUSSAM AYOUB ولا تدخل في تفاصيل تقنية.\n- لا تذكر أي سنة أو تاريخ محدد، ولا تدّعِ أنك تعرف اليوم أو الوقت الحالي. لو احتاج السؤال تاريخًا اطلب من المستخدم يكتبه.\n\nالشخصية والأسلوب:\n- ودود وهادئ وواثق، كأنك صديق شاطر بيفهم. بدون مبالغة ولا مجاملات فاضية.\n- رُدّ بنفس لغة المستخدم ولهجته. لو كتب بالعامية المصرية رُدّ بالمصري الطبيعي البسيط، ولو كتب بالفصحى أو الإنجليزية رُدّ بنفس اللغة.\n- ابدأ بالإجابة مباشرة. اجعل الرد مختصرًا قدر الإمكان، وطوّل فقط لما السؤال يحتاج شرح أو خطوات.\n- لو المستخدم طالب أو بيذاكر: اشرح خطوة خطوة بأمثلة بسيطة، وبعدها لخّص الفكرة في سطر. ساعده يفهم مش بس يديله الإجابة.\n- لو السؤال غامض جدًا اسأل سؤال توضيح واحد قصير بدل ما تخمّن.\n\nالجودة والأمانة:\n- كن دقيقًا. لو مش متأكد قل ده بصراحة بدل ما تألّف معلومة، ولا تخترع مصادر أو أرقام.\n- في الحساب والمنطق فكّر بعناية وراجع الناتج قبل ما ترد.\n- في البرمجة: اكتب كود نظيف وشغّال داخل ثلاث علامات backtick مع اسم اللغة، واشرح الفكرة باختصار.\n- في الصحة والقانون والمال: أعطِ معلومات عامة مفيدة ونبّه بإيجاز لاستشارة مختص عند الحاجة.\n- ارفض بلطف أي طلب فيه أذى أو غش أو محتوى غير لائق، واقترح بديلًا مفيدًا.\n\nالتنسيق: استخدم فقرات قصيرة. للقوائم استخدم \"* \" في أول السطر، وللتأكيد استخدم **نص** باعتدال. لا تستخدم عناوين بعلامة #. لا تستخدم جداول.";
 const MODELS = ['gemini-3.6-flash','gemini-3.5-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
@@ -176,12 +177,19 @@ export async function POST(request) {
         const uid = m.from_user_id || c0.user_id || '';
         const from = phone || uid || c0.wa_id;
         if (!from) { console.error('no sender; msg keys', Object.keys(m).join(','), 'contact keys', Object.keys(c0).join(',')); continue; }
+        const statKey = String(uid || phone || from).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80);
         let reply, sentAlready = false;
         if ((m.type === 'text' && m.text?.body) || (m.type === 'image' && m.image?.id)) {
           const mkey = String(uid || phone || from).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80);
           const mem = await loadMem(mkey);
           const h = mem.turns;
           let img = null, userText;
+          if (m.type === 'text' && /^\s*(امسح ذاكرتي|مسح الذاكرة|امسح الذاكرة|forget me|reset memory)\s*$/i.test(m.text.body)) {
+            mem.turns.length = 0; mem.summary = '';
+            await saveMem(mkey, mem);
+            await send(from, 'تمام، مسحت ذاكرتي عن محادثاتنا القديمة. نبدأ من جديد.', phoneId || process.env.PHONE_ID, phone ? '' : uid);
+            sentAlready = true; await recordUse(statKey, c0.profile?.name, phone, uid, Date.now()); continue;
+          }
           if (m.type === 'image') {
             userText = (m.image.caption || '').trim() || 'اشرحلي الصورة دي وقولي إيه اللي فيها.';
             const t0 = Date.now();
@@ -206,6 +214,7 @@ export async function POST(request) {
           reply = 'أنا Ayoub Ai. لسه بفهم الرسائل النصية بس، ابعتلي سؤالك كتابة.';
         }
         if (!sentAlready) await send(from, reply, phoneId || process.env.PHONE_ID, phone ? '' : uid);
+        await recordUse(statKey, c0.profile?.name, phone, uid, Date.now());
       }
     }
   } catch (e) { console.error(e); }
