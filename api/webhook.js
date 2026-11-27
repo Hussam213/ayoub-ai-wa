@@ -24,26 +24,28 @@ async function ask(history, img) {
   const call = (model, useTools) => fetch(BASE + model + ':generateContent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    signal: AbortSignal.timeout(img ? 20000 : 25000),
     body: JSON.stringify(Object.assign({
       systemInstruction: { parts: [{ text: SYSTEM + WA_NOTE + (useTools ? WEB_NOTE : '') }] },
       contents: history.map((m, i) => ({ role: m.role, parts: (img && i === history.length - 1) ? [{ inline_data: { mime_type: img.mime, data: img.data } }, { text: m.text }] : [{ text: m.text }] })),
     }, useTools ? { tools } : {})),
   });
-  for (const model of MODELS) {
+  const order = img ? ['gemini-3.5-flash-lite', ...MODELS.filter(m => m !== 'gemini-3.5-flash-lite')] : MODELS;
+  for (const model of order) {
     if (!all && (bad[model] || 0) > Date.now()) continue;
     try {
       let r = await call(model, tools.length > 0);
       if (!r.ok && tools.length && [429, 400, 403, 404].includes(r.status)) r = await call(model, false);
       if (!r.ok) {
         last = String(r.status);
-        if ([429, 503, 404, 500].includes(r.status)) { bad[model] = Date.now() + 180000; continue; }
+        if ([429, 503, 404, 500].includes(r.status)) { bad[model] = Date.now() + (r.status === 429 ? 600000 : 180000); console.log('model', model, r.status); continue; }
         throw new Error('HTTP ' + r.status);
       }
       const j = await r.json();
       const t = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
       if (t) return t;
       last = 'empty';
-    } catch (e) { last = String(e.message || e); }
+    } catch (e) { last = String(e.message || e); bad[model] = Date.now() + 120000; console.log('model', model, 'err', last); }
   }
   throw new Error(last);
 }
@@ -71,10 +73,10 @@ async function send(to, text, phoneId, uid) {
 
 async function getImage(id) {
   const h = { Authorization: 'Bearer ' + process.env.WA_TOKEN };
-  const mr = await fetch(GRAPH + id, { headers: h });
+  const mr = await fetch(GRAPH + id, { headers: h, signal: AbortSignal.timeout(8000) });
   if (!mr.ok) throw new Error('media meta ' + mr.status);
   const meta = await mr.json();
-  const r = await fetch(meta.url, { headers: h });
+  const r = await fetch(meta.url, { headers: h, signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw new Error('media dl ' + r.status);
   const buf = Buffer.from(await r.arrayBuffer());
   if (buf.length > 12 * 1024 * 1024) throw new Error('too big');
@@ -116,6 +118,7 @@ export async function POST(request) {
         seen.add(m.id); if (seen.size > 500) seen.delete(seen.values().next().value);
         const c0 = (v.contacts || [])[0] || {};
         console.log('msgkeys', Object.keys(m).join(','), 'contactkeys', Object.keys(c0).join(','), 'ids', String(m.from_user_id || c0.user_id || '').slice(0, 3));
+        fetch(GRAPH + (phoneId || process.env.PHONE_ID) + '/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.WA_TOKEN }, body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: m.id, typing_indicator: { type: 'text' } }), signal: AbortSignal.timeout(5000) }).catch(() => {});
         const phone = m.from || '';
         const uid = m.from_user_id || c0.user_id || '';
         const from = phone || uid || c0.wa_id;
@@ -126,11 +129,13 @@ export async function POST(request) {
           let img = null, userText;
           if (m.type === 'image') {
             userText = (m.image.caption || '').trim() || 'اشرحلي الصورة دي وقولي إيه اللي فيها.';
-            try { img = await getImage(m.image.id); } catch (e) { console.error('image fetch failed', String(e.message || e)); }
+            const t0 = Date.now();
+            try { img = await getImage(m.image.id); console.log('timing media ms', Date.now() - t0, 'bytes', img.data.length); } catch (e) { console.error('image fetch failed', String(e.message || e)); }
             if (!img) { await send(from, 'معرفتش أحمّل الصورة. ابعتها تاني أو اكتبلي سؤالك.', phoneId || process.env.PHONE_ID, phone ? '' : uid); continue; }
             h.push({ role: 'user', text: userText + ' [المستخدم بعت صورة]' });
           } else { userText = m.text.body; h.push({ role: 'user', text: userText }); }
-          try { reply = toWhatsApp(await ask(h.slice(-12), img)); }
+          const t1 = Date.now();
+          try { reply = toWhatsApp(await ask(h.slice(-12), img)); console.log('timing ask ms', Date.now() - t1, img ? 'image' : 'text'); }
           catch { reply = 'حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'; h.pop(); }
           if (!reply.startsWith('حصل ضغط')) { h.push({ role: 'model', text: reply }); }
           hist.set(from, h.slice(-12));
