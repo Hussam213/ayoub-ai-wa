@@ -188,7 +188,7 @@ export async function POST(request) {
             mem.turns.length = 0; mem.summary = '';
             await saveMem(mkey, mem);
             await send(from, 'تمام، مسحت ذاكرتي عن محادثاتنا القديمة. نبدأ من جديد.', phoneId || process.env.PHONE_ID, phone ? '' : uid);
-            sentAlready = true; await recordUse(statKey, c0.profile?.name, phone, uid, Date.now()); continue;
+            sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
           }
           if (m.type === 'image') {
             userText = (m.image.caption || '').trim() || 'اشرحلي الصورة دي وقولي إيه اللي فيها.';
@@ -214,7 +214,7 @@ export async function POST(request) {
           reply = 'أنا Ayoub Ai. لسه بفهم الرسائل النصية بس، ابعتلي سؤالك كتابة.';
         }
         if (!sentAlready) await send(from, reply, phoneId || process.env.PHONE_ID, phone ? '' : uid);
-        await recordUse(statKey, c0.profile?.name, phone, uid, Date.now());
+        await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now());
       }
     }
   } catch (e) { console.error(e); }
