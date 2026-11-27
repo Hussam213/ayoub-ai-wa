@@ -19,7 +19,7 @@ export async function GET(request) {
   try { ok = checkToken(token, await getJwks()); } catch (e) { return J({ error: 'verify unavailable' }, 503); }
   if (!ok) return J({ error: 'forbidden' }, 403);
   const d = await loadStats();
-  const users = Object.entries(d.users).map(([k, u]) => ({ id: k, phone: u.p ? '+' + u.p : '', name: u.n || '', masked: u.m || '', first: u.f, last: u.l, count: u.c || 0 })).sort((a, b) => b.last - a.last);
+  const users = Object.entries(d.users).map(([k, u]) => ({ id: k, tg: k.startsWith('tg_'), username: u.t || '', phone: u.p ? '+' + u.p : '', name: u.n || '', masked: u.m || '', first: u.f, last: u.l, count: u.c || 0 })).sort((a, b) => b.last - a.last);
   const days = Object.entries(d.days).sort().map(([day, x]) => ({ day, messages: x.m, newUsers: x.u, activeUsers: (x.k || []).length }));
   return J({ totalUsers: users.length, totalMessages: users.reduce((a, u) => a + u.count, 0), users, days });
 }
