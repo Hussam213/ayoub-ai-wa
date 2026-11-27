@@ -91,7 +91,9 @@ export async function POST(request) {
       for (const m of v.messages || []) {
         if (seen.has(m.id)) continue;
         seen.add(m.id); if (seen.size > 500) seen.delete(seen.values().next().value);
-        const from = m.from;
+        const c0 = (v.contacts || [])[0] || {};
+        const from = m.from || c0.wa_id || m.from_user_id || c0.user_id;
+        if (!from) { console.error('no sender; msg keys', Object.keys(m).join(','), 'contact keys', Object.keys(c0).join(',')); continue; }
         let reply;
         if (m.type === 'text' && m.text?.body) {
           const h = hist.get(from) || [];
