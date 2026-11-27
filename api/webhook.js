@@ -9,21 +9,31 @@ const hist = globalThis.__hist || (globalThis.__hist = new Map());
 const seen = globalThis.__seen || (globalThis.__seen = new Set());
 const bad = globalThis.__bad || (globalThis.__bad = {});
 
+const URL_RX = /(https?:\/\/|www\.)\S+/i;
+const SEARCH_RX = /(آخر|اخر|أخبار|اخبار|خبر|النهاردة|النهارده|دلوقتي|حاليا|حالياً|سعر|اسعار|أسعار|طقس|الطقس|نتيجة|نتايج|مباراة|ماتش|latest|news|today|price|weather|score|search|ابحث|دور على|بحث)/i;
+const WEB_NOTE = '\n\nلو فيه رابط أو معلومات من الإنترنت اتجابت ليك، اعتمد عليها وماتألفش. لو الصفحة ماتفتحتش قول ده بصراحة.';
+
 async function ask(history, img) {
   let last = '';
   const key = process.env.GEMINI_KEY;
+  const lastText = history.length ? history[history.length - 1].text : '';
+  const tools = [];
+  if (URL_RX.test(lastText)) tools.push({ url_context: {} });
+  if (SEARCH_RX.test(lastText)) tools.push({ google_search: {} });
   const all = MODELS.every(m => (bad[m] || 0) > Date.now());
+  const call = (model, useTools) => fetch(BASE + model + ':generateContent', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(Object.assign({
+      systemInstruction: { parts: [{ text: SYSTEM + WA_NOTE + (useTools ? WEB_NOTE : '') }] },
+      contents: history.map((m, i) => ({ role: m.role, parts: (img && i === history.length - 1) ? [{ inline_data: { mime_type: img.mime, data: img.data } }, { text: m.text }] : [{ text: m.text }] })),
+    }, useTools ? { tools } : {})),
+  });
   for (const model of MODELS) {
     if (!all && (bad[model] || 0) > Date.now()) continue;
     try {
-      const r = await fetch(BASE + model + ':generateContent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM + WA_NOTE }] },
-          contents: history.map((m, i) => ({ role: m.role, parts: (img && i === history.length - 1) ? [{ inline_data: { mime_type: img.mime, data: img.data } }, { text: m.text }] : [{ text: m.text }] })),
-        }),
-      });
+      let r = await call(model, tools.length > 0);
+      if (!r.ok && tools.length && [429, 400, 403, 404].includes(r.status)) r = await call(model, false);
       if (!r.ok) {
         last = String(r.status);
         if ([429, 503, 404, 500].includes(r.status)) { bad[model] = Date.now() + 180000; continue; }
