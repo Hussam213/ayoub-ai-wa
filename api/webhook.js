@@ -55,7 +55,7 @@ async function send(to, text, phoneId) {
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.WA_TOKEN },
       body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: c } }),
     });
-    if (!r.ok) console.error('send failed', r.status, await r.text());
+    const rt = await r.text(); if (!r.ok) console.error('send failed', r.status, rt); else console.log('sent ok', rt.slice(0, 300));
   }
 }
 
@@ -86,6 +86,7 @@ export async function POST(request) {
   try {
     for (const entry of body.entry || []) for (const ch of entry.changes || []) {
       const v = ch.value || {};
+      console.log('hook', ch.field, 'msgs', (v.messages || []).length, 'statuses', (v.statuses || []).map(x => x.status + ':' + (x.errors ? JSON.stringify(x.errors).slice(0, 300) : '')).join('|'), 'pid', v.metadata?.phone_number_id);
       const phoneId = v.metadata?.phone_number_id;
       if (process.env.PHONE_ID && phoneId !== process.env.PHONE_ID) continue;
       for (const m of v.messages || []) {
