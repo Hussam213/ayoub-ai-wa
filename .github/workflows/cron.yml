@@ -1,0 +1,11 @@
+name: ayoub-ai-cron
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: run bot scheduler
+        run: curl -fsS -m 60 'https://ayoub-ai-wa.vercel.app/api/cron?key=aycron-7f3k9w2xq8h5' || true
