@@ -7,7 +7,16 @@ import { readJson, writeJson, buildPlan, cairoParts, cairoDayKey } from '../lib/
 const KEY = 'aycron-7f3k9w2xq8h5';
 const GRAPH = 'https://graph.facebook.com/v24.0/';
 
+async function sendTG(chat, text) {
+  if (!process.env.TG_TOKEN) return false;
+  const r = await fetch('https://api.telegram.org/bot' + process.env.TG_TOKEN + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000), body: JSON.stringify({ chat_id: Number(chat), text: String(text).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*\n]+)\*/g, '$1').slice(0, 3900), disable_web_page_preview: true }) });
+  if (!r.ok) { console.error('cron tg send failed', r.status, (await r.text()).slice(0, 200)); return false; }
+  return true;
+}
+const isTG = (uid) => String(uid || '').startsWith('tg:');
+
 async function sendWA(to, uid, text) {
+  if (isTG(uid)) return await sendTG(String(uid).slice(3), text);
   const phoneId = process.env.PHONE_ID;
   const r = await fetch(GRAPH + phoneId + '/messages', {
     method: 'POST',
@@ -55,7 +64,7 @@ export async function GET(request) {
       for (const [mkey, s] of Object.entries(subs.subs || {})) {
         if (!s || s.lastDay === today) continue;
         const last = stats.users && stats.users[mkey] ? stats.users[mkey].l : 0;
-        if (!last || Date.now() - last > 24 * 3600000) { s.lastDay = today; changed = true; continue; } // outside free window: skip today
+        if (!isTG(s.uid) && (!last || Date.now() - last > 24 * 3600000)) { s.lastDay = today; changed = true; continue; } // outside free window: skip today
         if (done >= 10 || !budget()) break; // next cron run picks up the rest
         const plan = await buildPlan(mkey, s.n || '');
         if (plan && (s.to || s.uid)) {
