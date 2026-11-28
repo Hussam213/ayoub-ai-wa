@@ -1,0 +1,29 @@
+// Site image generation proxy: keeps the Cloudflare token on the server. Requires a signed-in site user.
+import { checkAnyToken, getJwks, generateImage } from '../lib/img.js';
+
+const CORS = {
+  'Access-Control-Allow-Origin': 'https://hussam213.github.io',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Vary': 'Origin',
+  'Cache-Control': 'no-store',
+};
+const J = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: Object.assign({ 'content-type': 'application/json' }, CORS) });
+
+export async function OPTIONS() { return new Response(null, { status: 204, headers: CORS }); }
+
+export async function POST(request) {
+  const auth = request.headers.get('authorization') || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  let p = null;
+  try { p = checkAnyToken(token, await getJwks()); } catch (e) { return J({ error: 'verify unavailable', msg: 'الخدمة مش متاحة دلوقتي، جرّب تاني.' }, 503); }
+  if (!p) return J({ error: 'forbidden', msg: 'سجّل دخولك الأول.' }, 403);
+  let body = {};
+  try { body = await request.json(); } catch { return J({ error: 'bad request' }, 400); }
+  const prompt = String(body.prompt || '').trim().slice(0, 600);
+  if (prompt.length < 2) return J({ error: 'bad request', msg: 'اكتب وصف الصورة.' }, 400);
+  const owner = String(p.email || '').toLowerCase() === 'ayophussam21@gmail.com' && p.email_verified === true;
+  const g = await generateImage('web_' + p.sub, prompt, owner);
+  if (g.err) return J({ error: 'failed', msg: g.err }, 200);
+  return J({ image: g.b64 });
+}
