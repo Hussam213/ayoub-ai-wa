@@ -1,0 +1,73 @@
+// Ayoub Ai WhatsApp bot scheduler: sends due reminders and the optional morning study plan.
+// Triggered free by a GitHub Actions cron (see .github/workflows/cron.yml). Low-stakes shared key
+// only gates triggering the processor; it cannot read user data.
+import { loadStats } from '../lib/stats.js';
+import { readJson, writeJson, buildPlan, cairoParts, cairoDayKey } from '../lib/feats.js';
+
+const KEY = 'aycron-7f3k9w2xq8h5';
+const GRAPH = 'https://graph.facebook.com/v24.0/';
+
+async function sendWA(to, uid, text) {
+  const phoneId = process.env.PHONE_ID;
+  const r = await fetch(GRAPH + phoneId + '/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.WA_TOKEN },
+    signal: AbortSignal.timeout(10000),
+    body: JSON.stringify(Object.assign({ messaging_product: 'whatsapp', type: 'text', text: { body: text.slice(0, 3900) } }, uid ? { recipient: uid } : { to })),
+  });
+  const t = await r.text();
+  if (!r.ok) { console.error('cron send failed', r.status, t.slice(0, 250)); return false; }
+  return true;
+}
+
+export async function GET(request) {
+  const u = new URL(request.url);
+  if (u.searchParams.get('key') !== KEY) return new Response('forbidden', { status: 403 });
+  const t0 = Date.now();
+  const out = { reminders: 0, plans: 0, errors: 0 };
+  const budget = () => Date.now() - t0 < 22000;
+
+  // 1) due reminders
+  try {
+    const d = await readJson('wa/reminders.json', { list: [] });
+    const now = Date.now();
+    const due = (d.list || []).filter(r => r && r.at <= now).slice(0, 40);
+    if (due.length) {
+      const keep = (d.list || []).filter(r => !(r && r.at <= now));
+      for (const r of due) {
+        if (!budget()) { keep.push(r); continue; }
+        const ok = await sendWA(r.to, r.to ? '' : r.uid, '⏰ تذكير: ' + r.text);
+        if (ok) out.reminders++; else { out.errors++; if (r.at > now - 3600000) keep.push(Object.assign({}, r, { at: now + 900000 })); }
+      }
+      d.list = keep.slice(-400);
+      await writeJson('wa/reminders.json', d);
+    }
+  } catch (e) { out.errors++; console.error('cron reminders', String(e.message || e).slice(0, 150)); }
+
+  // 2) morning study plans (~06:15-08:00 Cairo, once a day per subscriber, 24h window users only)
+  try {
+    const c = cairoParts();
+    if (c.h >= 6 && c.h < 8 && budget()) {
+      const today = cairoDayKey();
+      const subs = await readJson('wa/plansubs.json', { subs: {} });
+      const stats = await loadStats();
+      let changed = false, done = 0;
+      for (const [mkey, s] of Object.entries(subs.subs || {})) {
+        if (!s || s.lastDay === today) continue;
+        const last = stats.users && stats.users[mkey] ? stats.users[mkey].l : 0;
+        if (!last || Date.now() - last > 24 * 3600000) { s.lastDay = today; changed = true; continue; } // outside free window: skip today
+        if (done >= 10 || !budget()) break; // next cron run picks up the rest
+        const plan = await buildPlan(mkey, s.n || '');
+        if (plan && (s.to || s.uid)) {
+          const ok = await sendWA(s.to, s.to ? '' : s.uid, plan + '\n\n(لإيقاف الخطة اليومية اكتب: وقف خطة الصباح)');
+          if (ok) { out.plans++; s.lastDay = today; changed = true; }
+          else out.errors++;
+        } else { s.lastDay = today; changed = true; }
+        done++;
+      }
+      if (changed) await writeJson('wa/plansubs.json', subs);
+    }
+  } catch (e) { out.errors++; console.error('cron plans', String(e.message || e).slice(0, 150)); }
+
+  return new Response(JSON.stringify(out), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
