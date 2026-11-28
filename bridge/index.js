@@ -29,7 +29,7 @@ function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(async () => {
 const lastReply = new Map();
 let booted = false;
 async function start() {
-  if (!booted) { await restoreAuth(); booted = true; }
+  if (!booted) { if (PAIR_NUMBER) { fs.rmSync(DIR, { recursive: true, force: true }); fs.mkdirSync(DIR, { recursive: true }); } else await restoreAuth(); booted = true; }
   const { state, saveCreds } = await useMultiFileAuthState(DIR);
   const { version } = await fetchLatestBaileysVersion();
   sock = makeWASocket({ version, auth: state, logger: log, browser: Browsers.ubuntu('Chrome'), printQRInTerminal: false, markOnlineOnConnect: false, syncFullHistory: false });
