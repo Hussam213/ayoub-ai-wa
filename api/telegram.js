@@ -5,6 +5,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
 import { createHash } from 'node:crypto';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, HELP_TEXT } from '../lib/feats.js';
+import { imageIntent, generateImage, tgSendPhoto } from '../lib/img.js';
 
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
 const WA_LINK = 'https://wa.me/201124076875';
@@ -242,7 +243,7 @@ export async function POST(request) {
       const ents = m.entities || m.caption_entities || [];
       const mentioned = text.toLowerCase().includes('@' + uname);
       const repliedToBot = !!(m.reply_to_message?.from && (m.reply_to_message.from.id === me.id));
-      const cmd = /^\/(ask|ai|ayoub|help|start|forget|reset)(@(\w+))?(\s|$)/i.exec(text);
+      const cmd = /^\/(ask|ai|ayoub|help|start|forget|reset|image|img|imagine|draw)(@(\w+))?(\s|$)/i.exec(text);
       const cmdForOther = cmd && cmd[3] && cmd[3].toLowerCase() !== uname;
       if (cmdForOther || !(mentioned || repliedToBot || cmd)) return new Response('ok', { status: 200 });
       text = text.replace(new RegExp('@' + uname, 'ig'), '').replace(/^\/(ask|ai|ayoub)(@\w+)?\s*/i, '').trim();
@@ -286,6 +287,23 @@ export async function POST(request) {
         const cm = /^\/\w+/.test(ft);
         if (cm) for (const [rx, fn] of SLASH) { const mm = rx.exec(ft); if (mm) { ft = fn(mm); break; } }
         else if (grp) ft = text;
+        try {
+          const ip = imageIntent(ft);
+          if (ip) {
+            call('sendChatAction', { chat_id: chat, action: 'upload_photo' });
+            const g = await generateImage(fkey, ip, isOwner);
+            let note;
+            if (g.err) { await send(chat, g.err, replyTo); note = g.err; }
+            else {
+              const ok = await tgSendPhoto(process.env.TG_TOKEN, chat, g.b64, '🎨 ' + ip.slice(0, 200), replyTo);
+              if (!ok) await send(chat, 'الصورة اتولدت بس معرفتش أبعتها. جرّب تاني.', replyTo);
+              note = '[ولّدت صورة للمستخدم عن: ' + ip.slice(0, 200) + ']';
+            }
+            h.push({ role: 'user', text: ft }); h.push({ role: 'model', text: note });
+            await compact(mem); await saveMem(key, mem);
+            await stat(); return new Response('ok', { status: 200 });
+          }
+        } catch (e) { console.error('tg img failed', String(e.message || e).slice(0, 200)); }
         try {
           const rpl = (grp && /^(فكرني|فكّرني|ذكرني|ذكّرني)(\s|$)/.test(ft)) ? 'tg:' + chat : fuid;
           const cmd = await handleCommand({ mkey: fkey, phone: '', uid: rpl, name, text: ft, notify, owner: isOwner });
@@ -336,3 +354,4 @@ export async function POST(request) {
   } catch (e) { console.error(e); }
   return new Response('ok', { status: 200 });
 }
+
