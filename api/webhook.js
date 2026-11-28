@@ -1,7 +1,8 @@
 // Ayoub Ai WhatsApp webhook (Meta WhatsApp Cloud API) - free serverless function
 import { loadMem, saveMem, compact, ask, liteText, WA_NOTE } from '../lib/brain.js';
 import { recordUse } from '../lib/stats.js';
-import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey } from '../lib/feats.js';
+import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, ADMIN_PHONE } from '../lib/feats.js';
+import { imageIntent, generateImage, waSendImage } from '../lib/img.js';
 
 const GRAPH = 'https://graph.facebook.com/v24.0/';
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
@@ -97,6 +98,25 @@ export async function POST(request) {
             await send(from, 'تمام، مسحت ذاكرتي عن محادثاتنا القديمة. نبدأ من جديد.', pid, toUid);
             sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
           }
+          // image generation (Cloudflare FLUX, free tier, capped per user per day)
+          if (m.type === 'text') {
+            const ip = imageIntent(m.text.body);
+            if (ip) {
+              try {
+                const g = await generateImage(mkey, ip, phone === ADMIN_PHONE);
+                let note;
+                if (g.err) { await send(from, g.err, pid, toUid); note = g.err; }
+                else {
+                  const ok = await waSendImage(phone, toUid, pid, g.b64, '🎨 ' + ip.slice(0, 200));
+                  if (!ok) await send(from, 'الصورة اتولدت بس معرفتش أبعتها. جرّب تاني.', pid, toUid);
+                  note = '[ولّدت صورة للمستخدم عن: ' + ip.slice(0, 200) + ']';
+                }
+                h.push({ role: 'user', text: m.text.body }); h.push({ role: 'model', text: note });
+                await compact(mem); await saveMem(mkey, mem);
+                sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
+              } catch (e) { console.error('img failed', String(e.message || e).slice(0, 200)); }
+            }
+          }
           // feature commands (quiz, reminders, plans, personas, invites) - text only
           if (m.type === 'text') {
             try {
@@ -150,3 +170,4 @@ export async function POST(request) {
   } catch (e) { console.error(e); }
   return new Response('ok', { status: 200 });
 }
+
