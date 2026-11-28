@@ -3,7 +3,7 @@
 import { loadMem, saveMem, compact, ask, WA_NOTE } from '../lib/brain.js';
 import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, readJson, writeJson } from '../lib/feats.js';
-import { imageIntent, generateImage } from '../lib/img.js';
+import { imageIntent, generateImage, editIntent, editImage } from '../lib/img.js';
 import { timingSafeEqual } from 'node:crypto';
 
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
@@ -36,6 +36,16 @@ export async function POST(request) {
       await recordUse(mkey, name, phone, '', Date.now()); return J(out);
     }
     const mem = await loadMem(mkey); const h = mem.turns; const prefs = await loadPrefs(mkey);
+    const ep = b.image && editIntent(text);
+    if (ep) {
+      const g = await editImage(mkey, ep, b.image, b.mime || 'image/jpeg', false);
+      let note;
+      if (g.err) { out.texts.push(g.err); note = g.err; }
+      else { out.image = g.b64; out.caption = '🎨 تم التعديل'; note = '[عدّلت صورة للمستخدم: ' + ep.slice(0, 200) + ']'; }
+      h.push({ role: 'user', text }); h.push({ role: 'model', text: note });
+      await compact(mem); await saveMem(mkey, mem); await recordUse(mkey, name, phone, '', Date.now());
+      return J(out);
+    }
     const ip = !b.image && imageIntent(text);
     if (ip) {
       const g = await generateImage(mkey, ip, false);
