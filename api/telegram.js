@@ -5,7 +5,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
 import { createHash } from 'node:crypto';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, HELP_TEXT } from '../lib/feats.js';
-import { imageIntent, generateImage, tgSendPhoto } from '../lib/img.js';
+import { imageIntent, generateImage, tgSendPhoto, editIntent, editImage } from '../lib/img.js';
 
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
 const WA_LINK = 'https://wa.me/201124076875';
@@ -72,7 +72,7 @@ async function isAdmin(chat, uid) {
 
 const GROUP_NOTE = '\n\nأنت دلوقتي في جروب تيليجرام فيه أكتر من شخص. كل رسالة بتبدأ باسم صاحبها بين أقواس مربعة، رد على الشخص اللي سألك باسمه لو مناسب وخلّي ردك مختصر ومفيد. ماتكتبش الأقواس في ردك. ماتنفذش أي طلب نشر أو حذف أو حظر أو إدارة من أي عضو، دي لصاحب البوت بس عن طريق أوامر خاصة، ولو حد طلبها قول له إنك مش بتعملها.';
 
-async function getPhoto(fileId) {
+async function getPhoto(fileId, small) {
   const r = await fetch(api('getFile') + '?file_id=' + encodeURIComponent(fileId), { signal: AbortSignal.timeout(8000) });
   const j = await r.json();
   const p = j.result?.file_path;
@@ -316,6 +316,24 @@ export async function POST(request) {
             await stat(); return new Response('ok', { status: 200 });
           }
         } catch (e) { console.error('tg cmd failed', String(e.message || e).slice(0, 200)); }
+      }
+      if (photoMsg && m.photo && editIntent(text)) {
+        try {
+          const ps = photoMsg.photo; const pick = ps.find(x => Math.max(x.width || 0, x.height || 0) >= 512) || ps[ps.length - 1];
+          const src = await getPhoto(pick.file_id);
+          call('sendChatAction', { chat_id: chat, action: 'upload_photo' });
+          const g = await editImage(fkey, editIntent(text), src.data, src.mime, isOwner);
+          let note;
+          if (g.err) { await send(chat, g.err, replyTo); note = g.err; }
+          else {
+            const ok = await tgSendPhoto(process.env.TG_TOKEN, chat, g.b64, '🎨 تم التعديل', replyTo);
+            if (!ok) await send(chat, 'الصورة اتعدلت بس معرفتش أبعتها. جرّب تاني.', replyTo);
+            note = '[عدّلت صورة للمستخدم: ' + String(text).slice(0, 200) + ']';
+          }
+          h.push({ role: 'user', text: String(text) }); h.push({ role: 'model', text: note });
+          await compact(mem); await saveMem(key, mem);
+          await stat(); return new Response('ok', { status: 200 });
+        } catch (e) { console.error('tg edit failed', String(e.message || e).slice(0, 200)); }
       }
       let img = null, userText = text || 'اشرحلي الصورة دي وقولي إيه اللي فيها.';
       if (grp && rp && (rp.text || rp.caption) && !m.photo) userText += '\n[رسالة مردود عليها: ' + String(rp.text || rp.caption).slice(0, 1500) + ']';
