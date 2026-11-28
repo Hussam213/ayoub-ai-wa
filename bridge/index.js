@@ -24,11 +24,12 @@ async function restoreAuth() {
 let saveT; let lastJson = '';
 function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(async () => {
   try { const o = {}; for (const f of fs.readdirSync(DIR)) o[f] = fs.readFileSync(path.join(DIR, f), 'utf8'); const s = JSON.stringify(o); if (s === lastJson) return; await brain({ op: 'authset', value: o }); lastJson = s; } catch (e) { console.error('auth save failed', e.message); }
-}, 4000); }
+}, 800); }
 
 const lastReply = new Map();
+let booted = false;
 async function start() {
-  await restoreAuth();
+  if (!booted) { await restoreAuth(); booted = true; }
   const { state, saveCreds } = await useMultiFileAuthState(DIR);
   const { version } = await fetchLatestBaileysVersion();
   sock = makeWASocket({ version, auth: state, logger: log, browser: Browsers.ubuntu('Chrome'), printQRInTerminal: false, markOnlineOnConnect: false, syncFullHistory: false });
