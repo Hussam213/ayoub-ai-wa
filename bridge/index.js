@@ -3,8 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import pino from 'pino';
-import baileys from '@whiskeysockets/baileys';
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, downloadMediaMessage, Browsers } = baileys;
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, downloadMediaMessage, Browsers } from '@whiskeysockets/baileys';
 
 const API = process.env.BRAIN_URL || 'https://ayoub-ai-wa.vercel.app/api/bridge';
 const SECRET = process.env.BRIDGE_SECRET || '';
