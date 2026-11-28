@@ -4,6 +4,30 @@ import { recordUse } from '../lib/stats.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
 import { createHash } from 'node:crypto';
+import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, HELP_TEXT } from '../lib/feats.js';
+
+const SITE = 'https://hussam213.github.io/ayoub-ai/';
+const WA_LINK = 'https://wa.me/201124076875';
+const BUTTONS = { inline_keyboard: [[{ text: '🌐 موقع Ayoub Ai', url: SITE }], [{ text: '💬 بوت واتساب', url: WA_LINK }]] };
+// slash command aliases -> the Arabic commands the shared feature router understands
+const SLASH = [
+  [/^\/(?:plan|myplan)$/i, () => 'خطتي'],
+  [/^\/(?:morning|dailyplan)$/i, () => 'فعل خطة الصباح'],
+  [/^\/(?:stopmorning|stopplan)$/i, () => 'وقف خطة الصباح'],
+  [/^\/quiz(?:\s+(.+))?$/i, (m) => 'اختبرني' + (m[1] ? ' في ' + m[1] : '')],
+  [/^\/stopquiz$/i, () => 'وقف الاختبار'],
+  [/^\/(?:remind|reminder)\s+(.+)$/i, (m) => 'فكرني ' + m[1]],
+  [/^\/reminders$/i, () => 'تذكيراتي'],
+  [/^\/(?:commands|menu)$/i, () => 'الأوامر'],
+  [/^\/personas$/i, () => 'الشخصيات'],
+  [/^\/persona\s+(.+)$/i, (m) => 'شخصية ' + m[1]],
+  [/^\/(?:invites|invite)$/i, () => 'دعواتي'],
+];
+const TG_COMMANDS = [
+  ['plan', 'خطة مذاكرة النهاردة'], ['morning', 'تفعيل خطة الصباح اليومية'], ['quiz', 'اختبار في مادة، مثال: /quiz فلسفة'],
+  ['stopquiz', 'إنهاء الاختبار'], ['remind', 'تذكير، مثال: /remind مذاكرة بكرة الساعة 6 مساء'], ['reminders', 'تذكيراتي'],
+  ['personas', 'شخصيات VIP'], ['invites', 'رابط الدعوة بتاعك'], ['commands', 'قايمة الأوامر'], ['forget', 'امسح ذاكرتي'],
+];
 
 // sha256 of the one-time owner claim code (the code itself is not stored anywhere in the repo)
 const OWNER_HASH = '1fb6efc1e26fcbc633a3b4f1a1a198904f897b97c4c4bfe46c8cfac623b537fe';
@@ -16,7 +40,7 @@ const api = (m) => 'https://api.telegram.org/bot' + process.env.TG_TOKEN + '/' +
 const secretOf = () => createHmac('sha256', String(process.env.TG_TOKEN)).update('ayoub-ai-tg-webhook').digest('hex').slice(0, 48);
 
 function toTg(t) {
-  return t.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^\s*\* /gm, '- ').replace(/^#{1,6}\s*/gm, '').replace(/```/g, '').trim();
+  return t.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*\n]+)\*/g, '$1').replace(/^\s*\* /gm, '- ').replace(/^#{1,6}\s*/gm, '').replace(/```/g, '').trim();
 }
 
 async function call(method, payload) {
@@ -26,8 +50,8 @@ async function call(method, payload) {
   return t;
 }
 
-async function send(chat, text, replyTo) {
-  for (let i = 0; i < text.length; i += 3900) await call('sendMessage', Object.assign({ chat_id: chat, text: text.slice(i, i + 3900), disable_web_page_preview: true }, replyTo && i === 0 ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}));
+async function send(chat, text, replyTo, markup) {
+  for (let i = 0; i < text.length; i += 3900) await call('sendMessage', Object.assign({ chat_id: chat, text: text.slice(i, i + 3900), disable_web_page_preview: true }, markup && i + 3900 >= text.length ? { reply_markup: markup } : {}, replyTo && i === 0 ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}));
 }
 
 const ME = globalThis.__tgme || (globalThis.__tgme = { v: null });
@@ -112,6 +136,10 @@ export async function GET(request) {
       out.photo = (await r.text()).slice(0, 300);
     } catch (e) { out.photo = 'err ' + String(e.message || e).slice(0, 100); }
     return new Response(JSON.stringify(out), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+  if (u.searchParams.get('setup') === 'commands') {
+    const out = await call('setMyCommands', { commands: TG_COMMANDS.map(([command, description]) => ({ command, description })) });
+    return new Response(out, { status: 200, headers: { 'content-type': 'application/json' } });
   }
   if (u.searchParams.get('setup') === 'info') {
     const me = JSON.parse(await call('getMe', {}) || '{}').result || {};
@@ -227,8 +255,18 @@ export async function POST(request) {
     console.log('tg msg', ctype, m.photo ? 'photo' : text ? 'text' : 'other');
     call('sendChatAction', { chat_id: chat, action: 'typing' });
     const raw0 = m.text || m.caption || '';
+    const fkey = 'tg_' + m.from.id;
+    const fuid = 'tg:' + m.from.id;
+    const notify = async (mk, ou, txt) => { const to = String(ou.uid || '').startsWith('tg:') ? ou.uid.slice(3) : ''; if (to) await send(Number(to), toTg(txt)); };
+    const sp = /^\/start(?:@\w+)?\s+inv_([A-Za-z0-9]{4,8})\s*$/i.exec(raw0);
+    if (sp && !grp) {
+      try {
+        const rr = await handleCommand({ mkey: fkey, phone: '', uid: fuid, name, text: 'دعوة ' + sp[1], notify, owner: isOwner });
+        if (rr) await send(chat, toTg(rr));
+      } catch (e) { console.error('tg invite', String(e.message || e).slice(0, 150)); }
+    }
     if (/^\/start\b/i.test(raw0) || (grp && /^\/help\b/i.test(raw0))) {
-      await send(chat, 'أهلًا! أنا Ayoub Ai، مساعد ذكاء اصطناعي مجاني من تطوير HUSSAM AYOUB. ' + (grp ? 'في الجروب انده عليا بـ @' + me.username + ' أو اعمل ريبلاي على رسالتي أو اكتب /ask وسؤالك. ' : 'اسألني في أي حاجة أو ابعتلي صورة أو رابط. ') + 'لو عايزني أنسى محادثاتنا القديمة اكتب "امسح ذاكرتي".', replyTo);
+      await send(chat, 'أهلًا! أنا Ayoub Ai، مساعد ذكاء اصطناعي مجاني من تطوير HUSSAM AYOUB. ' + (grp ? 'في الجروب انده عليا بـ @' + me.username + ' أو اعمل ريبلاي على رسالتي أو اكتب /ask وسؤالك. ' : 'اسألني في أي حاجة أو ابعتلي صورة أو رابط. ') + 'لو عايزني أنسى محادثاتنا القديمة اكتب "امسح ذاكرتي". ولقايمة المميزات (خطة مذاكرة، اختبارات، تذكيرات) اكتب /commands.', replyTo, BUTTONS);
       await stat(); return new Response('ok', { status: 200 });
     }
     const rp = m.reply_to_message;
@@ -243,6 +281,24 @@ export async function POST(request) {
         await send(chat, 'تمام، مسحت ذاكرتي عن محادثاتنا القديمة. نبدأ من جديد.', replyTo);
         await stat(); return new Response('ok', { status: 200 });
       }
+      if (text && !photoMsg) {
+        let ft = raw0.replace(new RegExp('@' + String(me?.username || 'x'), 'ig'), '').trim();
+        const cm = /^\/\w+/.test(ft);
+        if (cm) for (const [rx, fn] of SLASH) { const mm = rx.exec(ft); if (mm) { ft = fn(mm); break; } }
+        else if (grp) ft = text;
+        try {
+          const rpl = (grp && /^(فكرني|فكّرني|ذكرني|ذكّرني)(\s|$)/.test(ft)) ? 'tg:' + chat : fuid;
+          const cmd = await handleCommand({ mkey: fkey, phone: '', uid: rpl, name, text: ft, notify, owner: isOwner });
+          if (cmd) {
+            h.push({ role: 'user', text: ft });
+            h.push({ role: 'model', text: cmd });
+            await compact(mem); await saveMem(key, mem);
+            const helpy = cmd === HELP_TEXT;
+            await send(chat, toTg(cmd), replyTo, helpy ? BUTTONS : undefined);
+            await stat(); return new Response('ok', { status: 200 });
+          }
+        } catch (e) { console.error('tg cmd failed', String(e.message || e).slice(0, 200)); }
+      }
       let img = null, userText = text || 'اشرحلي الصورة دي وقولي إيه اللي فيها.';
       if (grp && rp && (rp.text || rp.caption) && !m.photo) userText += '\n[رسالة مردود عليها: ' + String(rp.text || rp.caption).slice(0, 1500) + ']';
       if (photoMsg) {
@@ -251,10 +307,18 @@ export async function POST(request) {
       }
       const tag = grp ? '[' + (name || uname2 || 'عضو') + ']: ' : '';
       h.push({ role: 'user', text: tag + userText + (img ? ' [المستخدم بعت صورة]' : '') });
+      const fp = await loadPrefs(fkey);
+      const persona = fp.persona && PERSONAS[fp.persona] ? '\n\nالشخصية الحالية: ' + PERSONAS[fp.persona].p : '';
       let reply, failed = false;
-      try { reply = toTg(await ask(h, img, mem.summary, TG_NOTE + (grp ? GROUP_NOTE : ''))); }
+      try { reply = toTg(await ask(h, img, mem.summary, TG_NOTE + (grp ? GROUP_NOTE : '') + persona)); }
       catch { reply = 'حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'; h.pop(); failed = true; }
-      await send(chat, reply, replyTo);
+      let btn;
+      if (!failed && !grp && fp.promoDay !== cairoDayKey()) {
+        fp.promoDay = cairoDayKey(); await savePrefs(fkey, fp);
+        reply += '\n\n📌 عايز مميزات أكتر؟ جرّب الموقع وبوت واتساب من الزراير تحت. ولو عجبك البوت ابعت رابط دعوتك لأصحابك (اكتب /invites) وافتح شخصيات VIP 👑';
+        btn = BUTTONS;
+      }
+      await send(chat, reply, replyTo, btn);
       if (!failed) {
         h.push({ role: 'model', text: reply });
         if (img) {
