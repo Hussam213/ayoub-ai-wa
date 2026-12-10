@@ -2,7 +2,7 @@
 import { loadMem, saveMem, compact, ask, liteText, WA_NOTE } from '../lib/brain.js';
 import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, ADMIN_PHONE } from '../lib/feats.js';
-import { imageIntent, generateImage, waSendImage } from '../lib/img.js';
+import { imageIntent, generateImage, qualityRequest, generateQuality, waSendImage } from '../lib/img.js';
 
 const GRAPH = 'https://graph.facebook.com/v24.0/';
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
@@ -100,10 +100,11 @@ export async function POST(request) {
           }
           // image generation (Cloudflare FLUX, free tier, capped per user per day)
           if (m.type === 'text') {
-            const ip = imageIntent(m.text.body);
+            const qp = qualityRequest(m.text.body);
+            const ip = qp || imageIntent(m.text.body);
             if (ip) {
               try {
-                const g = await generateImage(mkey, ip, phone === ADMIN_PHONE);
+                const g = qp ? await generateQuality(mkey, qp, phone === ADMIN_PHONE) : await generateImage(mkey, ip, phone === ADMIN_PHONE);
                 let note;
                 if (g.err) { await send(from, g.err, pid, toUid); note = g.err; }
                 else {
