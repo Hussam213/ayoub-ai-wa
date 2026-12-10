@@ -5,7 +5,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
 import { createHash } from 'node:crypto';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, HELP_TEXT } from '../lib/feats.js';
-import { imageIntent, generateImage, tgSendPhoto, editIntent, editImage } from '../lib/img.js';
+import { imageIntent, generateImage, qualityRequest, generateQuality, tgSendPhoto, editIntent, editImage } from '../lib/img.js';
 
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
 const WA_LINK = 'https://wa.me/201124076875';
@@ -288,10 +288,11 @@ export async function POST(request) {
         if (cm) for (const [rx, fn] of SLASH) { const mm = rx.exec(ft); if (mm) { ft = fn(mm); break; } }
         else if (grp) ft = text;
         try {
-          const ip = imageIntent(ft);
+          const qp = qualityRequest(ft);
+          const ip = qp || imageIntent(ft);
           if (ip) {
             call('sendChatAction', { chat_id: chat, action: 'upload_photo' });
-            const g = await generateImage(fkey, ip, isOwner);
+            const g = qp ? await generateQuality(fkey, qp, isOwner) : await generateImage(fkey, ip, isOwner);
             let note;
             if (g.err) { await send(chat, g.err, replyTo); note = g.err; }
             else {
