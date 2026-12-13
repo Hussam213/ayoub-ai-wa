@@ -119,17 +119,35 @@ export async function POST(request) {
               } catch (e) { console.error('img failed', String(e.message || e).slice(0, 200)); }
             }
           }
-          // owner-only: connect / list / forget a stored login (vault Worker)
+          // owner-only: connect / list / forget a stored login (vault Worker).
+          // A leading vault verb always wins: it is handled here, before the web-task
+          // path and before the model, so a link in the message cannot hijack it.
           if (m.type === 'text' && phone === ADMIN_PHONE) {
             const vt = String(m.text.body || '').trim();
-            // a link works too: "اربط https://github.com" means the site github.com
-            const vn = vt.replace(/https?:\/\//ig, '').replace(/\bwww\./ig, '').trim();
-            let vm = /^(?:اربط|ربط|سجل دخول|ضيف حساب)\s+(?:لي\s+)?(?:على\s+)?([a-z0-9.-]+\.[a-z]{2,})(?:\s|\/|$)/i.exec(vn);
-            if (vm) {
-              const l = await loginLink(vm[1].toLowerCase(), phone);
-              await send(from, l.url
-                ? 'تمام. افتح اللينك ده وسجّل دخول على ' + l.site + ':\n' + l.url + '\n\nاللينك بيتستخدم مرة واحدة وبيخلص بعد 10 دقايق.'
-                : '⚠️ ' + l.err, pid, toUid);
+            const vn = vt.replace(/https?:\/\//ig, ' ').replace(/\bwww\./ig, ' ').trim();
+            const siteIn = (t) => { const mm = /([a-z0-9-]+(?:\.[a-z0-9-]{2,})+)/i.exec(t); return mm ? mm[1].toLowerCase() : ''; };
+            const LINK_VERB = /^(?:اربط|أربط|اربطة|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i;
+            const DEL_VERB = /^(?:امسح|أمسح|احذف|أحذف|شيل)/i;
+            if (LINK_VERB.test(vt)) {
+              const site = siteIn(vn);
+              if (!site) {
+                await send(from, 'اربط أنهي موقع؟ اكتب مثلًا: اربط github.com', pid, toUid);
+              } else {
+                const l = await loginLink(site, phone);
+                await send(from, l.url
+                  ? 'تمام. افتح اللينك ده وسجّل دخول على ' + l.site + ':\n' + l.url + '\n\nاللينك بيتستخدم مرة واحدة وبيخلص بعد 10 دقايق.'
+                  : '⚠️ ' + l.err, pid, toUid);
+              }
+              sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
+            }
+            if (DEL_VERB.test(vt)) {
+              const site = siteIn(vn);
+              if (!site) {
+                await send(from, 'امسح أنهي موقع؟ اكتب مثلًا: امسح github.com', pid, toUid);
+              } else {
+                const v = await vaultDelete(site, phone);
+                await send(from, v.ok ? 'تم مسح بيانات ' + site + '.' : '⚠️ ' + v.err, pid, toUid);
+              }
               sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
             }
             if (/^(?:الحسابات|حساباتي|حساباتى)\s*$/i.test(vt)) {
@@ -137,18 +155,9 @@ export async function POST(request) {
               await send(from, v.sites ? (v.sites.length ? 'الحسابات المحفوظة:\n- ' + v.sites.join('\n- ') : 'مفيش حسابات محفوظة.') : '⚠️ ' + v.err, pid, toUid);
               sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
             }
-            vm = /^(?:امسح|احذف|شيل)\s+(?:حساب\s+)?([a-z0-9.-]+\.[a-z]{2,})\s*\/?\s*$/i.exec(vn);
-            if (vm) {
-              const v = await vaultDelete(vm[1].toLowerCase(), phone);
-              await send(from, v.ok ? 'تم مسح بيانات ' + vm[1] + '.' : '⚠️ ' + v.err, pid, toUid);
-              sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
-            }
-            // owner said the command without a usable site: ask which one, never let the model refuse
-            if (!/https?:\/\/|www\./i.test(vt) && vt.length <= 140 && (/^(?:امسح|احذف|شيل)(?:\s|$)/i.test(vt) || /(اربط|أربط|ربط|سجل دخول|ضيف حساب|حساباتي|حساباتى)/.test(vt))) {
-              const mh = /^(?:امسح|احذف|شيل)(?:\s|$)/i.test(vt);
-              await send(from, mh
-                ? 'امسح أنهي موقع؟ اكتب مثلًا: امسح github.com'
-                : 'اربط أنهي موقع؟ اكتب مثلًا: اربط github.com\nوبعد كده: حساباتي (يعرض المحفوظ) أو امسح github.com (يمسحه)', pid, toUid);
+            // owner talking about the feature in his own words: answer, never let the model refuse
+            if (vt.length <= 140 && /(اربط|أربط|ربط|سجل دخول|ضيف حساب|حساباتي|حساباتى)/.test(vt)) {
+              await send(from, 'اربط أنهي موقع؟ اكتب مثلًا: اربط github.com\nوبعد كده: حساباتي (يعرض المحفوظ) أو امسح github.com (يمسحه)', pid, toUid);
               sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
             }
           }
