@@ -5,7 +5,7 @@ import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, readJson, writeJson, ADMIN_PHONE } from '../lib/feats.js';
 import { imageIntent, generateImage, editIntent, editImage } from '../lib/img.js';
 import { timingSafeEqual } from 'node:crypto';
-import { probe, loginLink, vaultList, vaultDelete, vaultIntent, webIntent, webTask, siteKeyOf, noLink } from '../lib/web.js';
+import { loginLink, vaultList, vaultDelete, vaultIntent, webIntent, webTask, siteKeyOf, noLink } from '../lib/web.js';
 
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
 function toWhatsApp(t) { return t.replace(/\*\*([^*]+)\*\*/g, '*$1*').replace(/^\s*\* /gm, '- ').replace(/^#{1,6}\s*/gm, '').trim(); }
@@ -28,7 +28,6 @@ export async function POST(request) {
   const text = String(b.text || '').trim();
   if (!phone || (!text && !b.image)) return J({ texts: [] });
   const mkey = 'wb_' + phone.slice(0, 30);
-  try { await probe({ uid: phone, branch: 'bridge:entry', msg: text }); } catch (e) {}
   const name = String(b.name || '').slice(0, 60);
   const out = { texts: [] };
   try {
@@ -70,7 +69,6 @@ export async function POST(request) {
         else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(text)) vi = { action: 'delete', site: siteKeyOf(vn) };
         else if (/^(?:الحسابات|حساباتي|حساباتى)\s*$/i.test(text)) vi = { action: 'list', site: '' };
       }
-      try { await probe({ uid: phone, branch: 'bridge:intent=' + (vi ? vi.action : 'null'), msg: text, site: (vi && vi.site) || '' }); } catch (e) {}
       if (vi && ['connect', 'list', 'delete'].indexOf(vi.action) >= 0) {
         const site = siteKeyOf(vn) || siteKeyOf(vi.site);
         if (vi.action === 'list') {
@@ -101,7 +99,6 @@ export async function POST(request) {
             h.push({ role: 'user', text }); h.push({ role: 'model', text: w.note || a.slice(0, 400) });
             await compact(mem); await saveMem(mkey, mem);
             out.texts.push(a); await recordUse(mkey, name, phone, '', Date.now());
-            try { await probe({ uid: phone, branch: 'bridge:web', msg: text }); } catch (e) {}
             return J(out);
           }
         } catch (e) { console.error('web failed', String(e.message || e).slice(0, 200)); }
@@ -110,10 +107,9 @@ export async function POST(request) {
     if (!b.image) {
       try {
         const cmd = await handleCommand({ mkey, phone, uid: '', name, text, notify: async () => {} });
-        if (cmd) { try { await probe({ uid: phone, branch: 'bridge:cmd', msg: text }); } catch (e) {} h.push({ role: 'user', text }); h.push({ role: 'model', text: cmd }); await compact(mem); await saveMem(mkey, mem); out.texts.push(cmd); await recordUse(mkey, name, phone, '', Date.now()); return J(out); }
+        if (cmd) { h.push({ role: 'user', text }); h.push({ role: 'model', text: cmd }); await compact(mem); await saveMem(mkey, mem); out.texts.push(cmd); await recordUse(mkey, name, phone, '', Date.now()); return J(out); }
       } catch (e) { console.error('cmd failed', String(e.message || e).slice(0, 200)); }
     }
-    try { await probe({ uid: phone, branch: 'bridge:model', msg: text }); } catch (e) {}
     const img = b.image ? { mime: b.mime || 'image/jpeg', data: b.image } : null;
     const userText = b.image ? (text || 'اشرحلي الصورة دي وقولي إيه اللي فيها.') : text;
     h.push({ role: 'user', text: userText + (img ? ' [المستخدم بعت صورة]' : '') });

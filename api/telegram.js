@@ -1,6 +1,6 @@
 // Ayoub Ai Telegram webhook - same brain (memory, images, links, stats) as the WhatsApp bot. Free serverless function.
 import { loadMem, saveMem, compact, ask, liteText } from '../lib/brain.js';
-import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, probe, siteKeyOf, noLink } from '../lib/web.js';
+import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink } from '../lib/web.js';
 import { recordUse } from '../lib/stats.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
@@ -273,7 +273,6 @@ export async function POST(request) {
         else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(text)) vi = { action: 'delete', site: siteKeyOf(vn) };
         else if (/^(?:الحسابات|حساباتي|حساباتى)\s*$/i.test(text)) vi = { action: 'list', site: '' };
       }
-      try { await probe({ uid: VO, branch: 'telegram:intent=' + (vi ? vi.action : 'null'), msg: text, site: (vi && vi.site) || '' }); } catch (e) {}
       if (vi && ['connect', 'list', 'delete'].indexOf(vi.action) >= 0) {
         const site = siteKeyOf(vn) || siteKeyOf(vi.site);
         let reply;

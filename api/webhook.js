@@ -3,7 +3,7 @@ import { loadMem, saveMem, compact, ask, liteText, WA_NOTE } from '../lib/brain.
 import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, ADMIN_PHONE } from '../lib/feats.js';
 import { imageIntent, generateImage, qualityRequest, generateQuality, waSendImage } from '../lib/img.js';
-import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, probe, siteKeyOf, noLink } from '../lib/web.js';
+import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink } from '../lib/web.js';
 
 const GRAPH = 'https://graph.facebook.com/v24.0/';
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
@@ -126,10 +126,8 @@ export async function POST(request) {
             const vt = String(m.text.body || '').trim();
             const vn = vt.replace(/https?:\/\//ig, ' ').replace(/\bwww\./ig, ' ').trim();
             
-            try { await probe({ uid: phone, branch: 'webhook:owner-text', msg: vt }); } catch (e) {}
             let vi = null;
             try { vi = await vaultIntent(vt); } catch (e) { vi = null; }
-            try { await probe({ uid: phone, branch: 'webhook:intent=' + (vi ? vi.action : 'null'), msg: vt, site: (vi && vi.site) || '' }); } catch (e) {}
             if (!vi) {  // classifier unavailable: keep the plain commands working
               if (/^(?:اربط|أربط|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i.test(vt)) vi = { action: 'connect', site: siteKeyOf(vn) };
               else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(vt)) vi = { action: 'delete', site: siteKeyOf(vn) };
