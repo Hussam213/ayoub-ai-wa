@@ -1,6 +1,6 @@
 // Ayoub Ai Telegram webhook - same brain (memory, images, links, stats) as the WhatsApp bot. Free serverless function.
 import { loadMem, saveMem, compact, ask, liteText } from '../lib/brain.js';
-import { webIntent, webTask } from '../lib/web.js';
+import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, probe } from '../lib/web.js';
 import { recordUse } from '../lib/stats.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
@@ -260,6 +260,40 @@ export async function POST(request) {
     const fkey = 'tg_' + m.from.id;
     const fuid = 'tg:' + m.from.id;
     const notify = async (mk, ou, txt) => { const to = String(ou.uid || '').startsWith('tg:') ? ou.uid.slice(3) : ''; if (to) await send(Number(to), toTg(txt)); };
+    // owner-only stored logins, same rules as the WhatsApp entry points: his phrasing is
+    // read by the cheap classifier first, so any wording lands here before the model.
+    if (isOwner && !grp && text) try {
+      const VO = '201032240733';  // the owner's vault identity, shared with his WhatsApp bot
+      const vn = text.replace(/https?:\/\//ig, ' ').replace(/\bwww\./ig, ' ').trim();
+      const siteOf = (t) => { const mm = /([a-z0-9-]+(?:\.[a-z0-9-]{2,})+)/i.exec(t); return mm ? mm[1].toLowerCase() : ''; };
+      let vi = null;
+      try { vi = await vaultIntent(text); } catch (e) { vi = null; }
+      if (!vi) {
+        if (/^(?:اربط|أربط|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i.test(text)) vi = { action: 'connect', site: siteOf(vn) };
+        else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(text)) vi = { action: 'delete', site: siteOf(vn) };
+        else if (/^(?:الحسابات|حساباتي|حساباتى)\s*$/i.test(text)) vi = { action: 'list', site: '' };
+      }
+      try { await probe({ uid: VO, branch: 'telegram:intent=' + (vi ? vi.action : 'null'), msg: text, site: (vi && vi.site) || '' }); } catch (e) {}
+      if (vi && ['connect', 'list', 'delete'].indexOf(vi.action) >= 0) {
+        const site = siteOf(vi.site) || siteOf(vn);
+        let reply;
+        if (vi.action === 'list') {
+          const v = await vaultList(VO);
+          reply = v.sites ? (v.sites.length ? 'الحسابات المحفوظة عندك:\n- ' + v.sites.join('\n- ') : 'لسه مفيش حسابات محفوظة.') : '⚠️ ' + v.err;
+        } else if (vi.action === 'delete') {
+          if (!site) reply = 'أي موقع تحب أمسح بياناته؟';
+          else { const v = await vaultDelete(site, VO); reply = v.ok ? 'تم مسح بيانات ' + site + '.' : '⚠️ ' + v.err; }
+        } else if (!site) reply = 'أي موقع تحب أربطه؟ ابعتهولي وأنا أجهّزلك لينك تسجيل الدخول.';
+        else {
+          const l = await loginLink(site, VO);
+          reply = l.url
+            ? 'تمام. افتح اللينك ده وسجّل دخول على ' + l.site + ':\n' + l.url + '\n\nاللينك بيتستخدم مرة واحدة وبيخلص بعد 10 دقايق.'
+            : '⚠️ ' + l.err;
+        }
+        await send(chat, toTg(reply), replyTo);
+        await stat(); return new Response('ok', { status: 200 });
+      }
+    } catch (e) { console.error('tg vault', String(e.message || e).slice(0, 200)); }
     const sp = /^\/start(?:@\w+)?\s+inv_([A-Za-z0-9]{4,8})\s*$/i.exec(raw0);
     if (sp && !grp) {
       try {
