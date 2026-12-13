@@ -1,0 +1,160 @@
+{"text":"اربط github.com","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط https://github.com","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط https://github.com/","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"أربط github.com","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربطلي github.com","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط www.github.com","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"عايز أربط حسابي في جيت هاب","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"نفسي أربط فيسبوك","want":"connect","got":"connect","wantSite":"facebook.com","gotSite":"facebook.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ممكن تربطلي جوجل","want":"connect","got":"connect","wantSite":"google.com","gotSite":"google.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ياريت تسجل دخول يوتيوب","want":"connect","got":"connect","wantSite":"youtube.com","gotSite":"youtube.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"دخّل حسابي في لينكد إن","want":"connect","got":"connect","wantSite":"linkedin.com","gotSite":"linkedin.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"سجل دخول على تويتر","want":"connect","got":"connect","wantSite":"x.com","gotSite":"x.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"وصّل حسابي في تلجرام","want":"connect","got":"connect","wantSite":"telegram.org","gotSite":"telegram.org","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ضيف حساب أمازون","want":"connect","got":"connect","wantSite":"amazon.com","gotSite":"amazon.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"خليك تربط لي ريديت","want":"connect","got":"connect","wantSite":"reddit.com","gotSite":"reddit.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اعمل ربط لحسابي في مايكروسوفت","want":"connect","got":"connect","wantSite":"microsoft.com","gotSite":"microsoft.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط انستجرام","want":"connect","got":"connect","wantSite":"instagram.com","gotSite":"instagram.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط جيميل","want":"connect","got":"connect","wantSite":"gmail.com","gotSite":"gmail.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربطه","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط تيك توك","want":"connect","got":"connect","wantSite":"tiktok.com","gotSite":"tiktok.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"عايز أربط حسابي في https://example.github.io/proj","want":"connect","got":"connect","wantSite":"example.github.io/proj","gotSite":"example.github.io/proj","actionOk":true,"siteOk":true,"ok":true}
+{"text":"محتاج أربط حسابي على جيت هاب","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط https://ar.wikipedia.org","want":"connect","got":"connect","wantSite":"ar.wikipedia.org","gotSite":"ar.wikipedia.org","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربطلي على موقع https://www.paypal.com/","want":"connect","got":"connect","wantSite":"paypal.com","gotSite":"paypal.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط لي على https://s82461363-glitch.github.io/Elite-Center/","want":"connect","got":"connect","wantSite":"s82461363-glitch.github.io/elite-center","gotSite":"s82461363-glitch.github.io/elite-center","actionOk":true,"siteOk":true,"ok":true}
+{"text":"محتاج أحفظ دخول موقع https://www.notion.so/","want":"connect","got":"connect","wantSite":"notion.so","gotSite":"notion.so","actionOk":true,"siteOk":true,"ok":true}
+{"text":"سجللي دخول على نتفليكس","want":"connect","got":"connect","wantSite":"netflix.com","gotSite":"netflix.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط حسابي في بنك مصر","want":"connect","got":"connect","wantSite":"","gotSite":"banquemisr.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ضيفلي حساب سبوتيفاي","want":"connect","got":"null","wantSite":"spotify.com","gotSite":"","actionOk":false,"siteOk":false,"ok":false}
+{"text":"اربط جيت هب","want":"connect","got":"null","wantSite":"github.com","gotSite":"","actionOk":false,"siteOk":false,"ok":false}
+{"text":"ممكن تربط جوجل درايف","want":"connect","got":"connect","wantSite":"drive.google.com","gotSite":"google.com","actionOk":true,"siteOk":false,"ok":false}
+{"text":"عايزك تربطلي فيسبوك","want":"connect","got":"connect","wantSite":"facebook.com","gotSite":"facebook.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط جيتهاب","want":"connect","got":"null","wantSite":"github.com","gotSite":"","actionOk":false,"siteOk":false,"ok":false}
+{"text":"اربط جيت هب من فضلك","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"خد بيانات الدخول بتاعتي لموقع github.com","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"احفظلي دخول موقع https://github.com/login","want":"connect","got":"connect","wantSite":"github.com/login","gotSite":"github.com/login","actionOk":true,"siteOk":true,"ok":true}
+{"text":"خد بيانات الدخول بتاعتي وحطها على جيت هاب","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط موقع الشركة https://acme.example.com","want":"connect","got":"connect","wantSite":"acme.example.com","gotSite":"acme.example.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط https://github.com/settings/profile","want":"connect","got":"connect","wantSite":"github.com/settings/profile","gotSite":"github.com/settings/profile","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربطلي الحساب بتاعي على جوجل","want":"connect","got":"connect","wantSite":"google.com","gotSite":"google.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"دخّلني على جيت هاب","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"عايز أربط حسابي في انستا","want":"connect","got":"connect","wantSite":"instagram.com","gotSite":"instagram.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"سجّللي دخول على github","want":"connect","got":"connect","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"محتاج أسجل دخول لموقع","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"عايز أربط حساب","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"خد بيانات الدخول بتاعتي لموقع كذا","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"وصلي حسابي بيوتيوب","want":"connect","got":"connect","wantSite":"youtube.com","gotSite":"youtube.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"أربط","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"سجل دخول","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربطلي","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"محتاج أحفظ بيانات دخول موقع مش فاكر اسمه","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"عايز أربط حسابي في الموقع الفلاني","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ضيف حساب","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"الحسابات","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اربط الموقع اللي كلمتك عنه امبارح","want":"connect","got":"connect","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"شوف الحسابات المربوطة","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اعرضلي الحسابات المحفوظة","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"وريني الحسابات","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"حساباتي","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"قولي عندي إيه مواقع محفوظة","want":"list","got":"none","wantSite":"","gotSite":"","actionOk":false,"siteOk":true,"ok":false}
+{"text":"إيه المواقع اللي مربوطة","want":"list","got":"none","wantSite":"","gotSite":"","actionOk":false,"siteOk":true,"ok":false}
+{"text":"فيه كام حساب مربوط","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اعرض الحسابات اللي عندك","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"عايز أشوف حساباتي المحفوظة","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"حساباتى","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"شوفلي الحسابات","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"الحسابات المحفوظة عندي ايه","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ايه الحسابات المربوطة عندي","want":"list","got":"list","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"امسح github.com","want":"delete","got":"delete","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"شيل بيانات جوجل","want":"delete","got":"delete","wantSite":"google.com","gotSite":"google.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"احذف حساب فيسبوك","want":"delete","got":"delete","wantSite":"facebook.com","gotSite":"facebook.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"امسح https://github.com/","want":"delete","got":"delete","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"أمسح اللي حفظته على تويتر","want":"delete","got":"delete","wantSite":"x.com","gotSite":"x.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"شيل حسابي من يوتيوب","want":"delete","got":"delete","wantSite":"youtube.com","gotSite":"youtube.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"امسح حساب جيت هاب","want":"delete","got":"delete","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"احذفلي انستجرام","want":"delete","got":"delete","wantSite":"instagram.com","gotSite":"instagram.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"قولي الحسابات اللي حفظتها","want":"list","got":"null","wantSite":"","gotSite":"","actionOk":false,"siteOk":true,"ok":false}
+{"text":"امسح بيانات الدخول بتاعة لينكد إن","want":"delete","got":"delete","wantSite":"linkedin.com","gotSite":"linkedin.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"شيل github.com من الحسابات","want":"delete","got":"delete","wantSite":"github.com","gotSite":"github.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"امسح https://s82461363-glitch.github.io/Elite-Center/","want":"delete","got":"delete","wantSite":"s82461363-glitch.github.io/elite-center","gotSite":"s82461363-glitch.github.io/elite-center","actionOk":true,"siteOk":true,"ok":true}
+{"text":"امسح s82461363-glitch.github.io/Elite-Center","want":"delete","got":"delete","wantSite":"s82461363-glitch.github.io/elite-center","gotSite":"s82461363-glitch.github.io/elite-center","actionOk":true,"siteOk":true,"ok":true}
+{"text":"امسح تلجرام","want":"delete","got":"delete","wantSite":"telegram.org","gotSite":"telegram.org","actionOk":true,"siteOk":true,"ok":true}
+{"text":"شيل ريديت","want":"delete","got":"delete","wantSite":"reddit.com","gotSite":"reddit.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"احذف","want":"delete","got":"delete","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"امسح","want":"delete","got":"delete","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"شيل","want":"delete","got":"delete","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"احذف حساب الموقع الفلاني","want":"delete","got":"delete","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"شيل بيانات حساب مش فاكر اسمه","want":"delete","got":"delete","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"امسح حساب","want":"delete","got":"delete","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ضفته","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ضفت","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"تم","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"أوك","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اوك","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ماشي","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"امسح حسابي من الموقع اللي كلمتك عنه","want":"delete","got":"delete","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"خلصت","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"حلو","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"احذف حسابي من أمازون","want":"delete","got":"delete","wantSite":"amazon.com","gotSite":"amazon.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"تسلم","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"تمام","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"عملت","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"كمل","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"لا","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"استمر","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"برافو","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"لأ","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اه","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"مش عارف","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"استنى","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ثانية","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"بص","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"خلاص","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"طيب","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"شكراً","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"شكرا يا باشا","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"الله ينور","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"هاي","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"جزاك الله خير","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"أهلاً","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"إزيك","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"متشكر جداً","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"مساء الفل","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"وحشتني","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"البوت بطيء","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"صباح الخير","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"مش شغال","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ازيك عامل ايه","want":"none","got":"null","wantSite":"","gotSite":"","actionOk":false,"siteOk":true,"ok":false}
+{"text":"الرد متأخر ليه","want":"none","got":"null","wantSite":"","gotSite":"","actionOk":false,"siteOk":true,"ok":false}
+{"text":"إزاي أربط حساب؟","want":"none","got":"null","wantSite":"","gotSite":"","actionOk":false,"siteOk":true,"ok":false}
+{"text":"هل تقدر تربط حسابي؟","want":"none","got":"null","wantSite":"","gotSite":"","actionOk":false,"siteOk":true,"ok":false}
+{"text":"فين ألاقي الحسابات المحفوظة؟","want":"none","got":"list","wantSite":"","gotSite":"","actionOk":false,"siteOk":true,"ok":false}
+{"text":"إيه فايدة ربط الحسابات","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ممكن تشرحلي الربط بيشتغل إزاي","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"الربط مش شغال عندي","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"بتعرف تحفظ باسوردات؟","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"عايز أعرف نظام الحسابات ده","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"الربط ده آمن؟","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ليه الربط محتاج جوجل","want":"none","got":"none","wantSite":"","gotSite":"google.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"قولي إيه أخبار النهاردة","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اشرحلي بايثون","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"إيه أفضل لابتوب للدراسة","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اكتبلي إيميل لشركة","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اعمللي خطة مذاكرة لأسبوع","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"إيه عاصمة فرنسا","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"لخصلي المقال ده","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"احسبلي ٢٥٪ من ٨٠٠","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"أنا بستخدم جيت هاب كتير","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"ترجم الجملة دي","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"فيسبوك بقى وحش","want":"none","got":"none","wantSite":"","gotSite":"facebook.com","actionOk":true,"siteOk":true,"ok":true}
+{"text":"فتحت يوتيوب الصبح","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"جوجل عندها خدمات كتير","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"بحب انستجرام","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"github.com موقع حلو","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"تلجرام أسرع من واتساب","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"شوفت لينكد إن امبارح","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"أمازون فيها عروض","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"تويتر بقت اكس","want":"none","got":"none","wantSite":"","gotSite":"","actionOk":true,"siteOk":true,"ok":true}
+{"text":"اكتب كود بايثون يقرأ ملف","want":"none","got":"null","wantSite":"","gotSite":"","actionOk":false,"siteOk":true,"ok":false}

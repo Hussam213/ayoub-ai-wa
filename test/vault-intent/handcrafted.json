@@ -1,0 +1,802 @@
+[
+ {
+  "text": "اربط github.com",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "اربط https://github.com",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "اربط https://github.com/",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "اربطلي github.com",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "أربط github.com",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "اربط www.github.com",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "عايز أربط حسابي في جيت هاب",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "محتاج أربط حسابي على جيت هاب",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "نفسي أربط فيسبوك",
+  "action": "connect",
+  "site": "facebook.com"
+ },
+ {
+  "text": "ممكن تربطلي جوجل",
+  "action": "connect",
+  "site": "google.com"
+ },
+ {
+  "text": "ياريت تسجل دخول يوتيوب",
+  "action": "connect",
+  "site": "youtube.com"
+ },
+ {
+  "text": "دخّل حسابي في لينكد إن",
+  "action": "connect",
+  "site": "linkedin.com"
+ },
+ {
+  "text": "سجل دخول على تويتر",
+  "action": "connect",
+  "site": "x.com"
+ },
+ {
+  "text": "ضيف حساب أمازون",
+  "action": "connect",
+  "site": "amazon.com"
+ },
+ {
+  "text": "وصّل حسابي في تلجرام",
+  "action": "connect",
+  "site": "telegram.org"
+ },
+ {
+  "text": "خليك تربط لي ريديت",
+  "action": "connect",
+  "site": "reddit.com"
+ },
+ {
+  "text": "اعمل ربط لحسابي في مايكروسوفت",
+  "action": "connect",
+  "site": "microsoft.com"
+ },
+ {
+  "text": "اربط انستجرام",
+  "action": "connect",
+  "site": "instagram.com"
+ },
+ {
+  "text": "اربط جيميل",
+  "action": "connect",
+  "site": "gmail.com"
+ },
+ {
+  "text": "اربط تيك توك",
+  "action": "connect",
+  "site": "tiktok.com"
+ },
+ {
+  "text": "اربطه",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "اربط لي على https://s82461363-glitch.github.io/Elite-Center/",
+  "action": "connect",
+  "site": "s82461363-glitch.github.io/elite-center"
+ },
+ {
+  "text": "عايز أربط حسابي في https://example.github.io/proj",
+  "action": "connect",
+  "site": "example.github.io/proj"
+ },
+ {
+  "text": "اربط https://ar.wikipedia.org",
+  "action": "connect",
+  "site": "ar.wikipedia.org"
+ },
+ {
+  "text": "اربطلي على موقع https://www.paypal.com/",
+  "action": "connect",
+  "site": "paypal.com"
+ },
+ {
+  "text": "سجللي دخول على نتفليكس",
+  "action": "connect",
+  "site": "netflix.com"
+ },
+ {
+  "text": "ضيفلي حساب سبوتيفاي",
+  "action": "connect",
+  "site": "spotify.com"
+ },
+ {
+  "text": "محتاج أحفظ دخول موقع https://www.notion.so/",
+  "action": "connect",
+  "site": "notion.so"
+ },
+ {
+  "text": "اربط حسابي في بنك مصر",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "اربط جيت هب",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "اربط جيتهاب",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "اربط جيت هب من فضلك",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "ممكن تربط جوجل درايف",
+  "action": "connect",
+  "site": "drive.google.com"
+ },
+ {
+  "text": "عايزك تربطلي فيسبوك",
+  "action": "connect",
+  "site": "facebook.com"
+ },
+ {
+  "text": "خد بيانات الدخول بتاعتي لموقع github.com",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "خد بيانات الدخول بتاعتي وحطها على جيت هاب",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "احفظلي دخول موقع https://github.com/login",
+  "action": "connect",
+  "site": "github.com/login"
+ },
+ {
+  "text": "اربط https://github.com/settings/profile",
+  "action": "connect",
+  "site": "github.com/settings/profile"
+ },
+ {
+  "text": "اربط موقع الشركة https://acme.example.com",
+  "action": "connect",
+  "site": "acme.example.com"
+ },
+ {
+  "text": "عايز أربط حسابي في انستا",
+  "action": "connect",
+  "site": "instagram.com"
+ },
+ {
+  "text": "اربطلي الحساب بتاعي على جوجل",
+  "action": "connect",
+  "site": "google.com"
+ },
+ {
+  "text": "وصلي حسابي بيوتيوب",
+  "action": "connect",
+  "site": "youtube.com"
+ },
+ {
+  "text": "دخّلني على جيت هاب",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "سجّللي دخول على github",
+  "action": "connect",
+  "site": "github.com"
+ },
+ {
+  "text": "عايز أربط حساب",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "محتاج أسجل دخول لموقع",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "خد بيانات الدخول بتاعتي لموقع كذا",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "اربط",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "أربط",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "اربطلي",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "سجل دخول",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "ضيف حساب",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "عايز أربط حسابي في الموقع الفلاني",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "محتاج أحفظ بيانات دخول موقع مش فاكر اسمه",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "اربط الموقع اللي كلمتك عنه امبارح",
+  "action": "connect",
+  "site": ""
+ },
+ {
+  "text": "حساباتي",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "الحسابات",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "حساباتى",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "شوف الحسابات المربوطة",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "اعرضلي الحسابات المحفوظة",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "وريني الحسابات",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "قولي عندي إيه مواقع محفوظة",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "إيه المواقع اللي مربوطة",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "فيه كام حساب مربوط",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "اعرض الحسابات اللي عندك",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "عايز أشوف حساباتي المحفوظة",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "قولي الحسابات اللي حفظتها",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "ايه الحسابات المربوطة عندي",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "شوفلي الحسابات",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "الحسابات المحفوظة عندي ايه",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "امسح github.com",
+  "action": "delete",
+  "site": "github.com"
+ },
+ {
+  "text": "احذف حساب فيسبوك",
+  "action": "delete",
+  "site": "facebook.com"
+ },
+ {
+  "text": "شيل بيانات جوجل",
+  "action": "delete",
+  "site": "google.com"
+ },
+ {
+  "text": "امسح https://github.com/",
+  "action": "delete",
+  "site": "github.com"
+ },
+ {
+  "text": "أمسح اللي حفظته على تويتر",
+  "action": "delete",
+  "site": "x.com"
+ },
+ {
+  "text": "شيل حسابي من يوتيوب",
+  "action": "delete",
+  "site": "youtube.com"
+ },
+ {
+  "text": "امسح حساب جيت هاب",
+  "action": "delete",
+  "site": "github.com"
+ },
+ {
+  "text": "احذفلي انستجرام",
+  "action": "delete",
+  "site": "instagram.com"
+ },
+ {
+  "text": "امسح بيانات الدخول بتاعة لينكد إن",
+  "action": "delete",
+  "site": "linkedin.com"
+ },
+ {
+  "text": "شيل github.com من الحسابات",
+  "action": "delete",
+  "site": "github.com"
+ },
+ {
+  "text": "امسح s82461363-glitch.github.io/Elite-Center",
+  "action": "delete",
+  "site": "s82461363-glitch.github.io/elite-center"
+ },
+ {
+  "text": "امسح https://s82461363-glitch.github.io/Elite-Center/",
+  "action": "delete",
+  "site": "s82461363-glitch.github.io/elite-center"
+ },
+ {
+  "text": "احذف حسابي من أمازون",
+  "action": "delete",
+  "site": "amazon.com"
+ },
+ {
+  "text": "شيل ريديت",
+  "action": "delete",
+  "site": "reddit.com"
+ },
+ {
+  "text": "امسح تلجرام",
+  "action": "delete",
+  "site": "telegram.org"
+ },
+ {
+  "text": "امسح",
+  "action": "delete",
+  "site": ""
+ },
+ {
+  "text": "احذف",
+  "action": "delete",
+  "site": ""
+ },
+ {
+  "text": "شيل",
+  "action": "delete",
+  "site": ""
+ },
+ {
+  "text": "امسح حساب",
+  "action": "delete",
+  "site": ""
+ },
+ {
+  "text": "احذف حساب الموقع الفلاني",
+  "action": "delete",
+  "site": ""
+ },
+ {
+  "text": "شيل بيانات حساب مش فاكر اسمه",
+  "action": "delete",
+  "site": ""
+ },
+ {
+  "text": "امسح حسابي من الموقع اللي كلمتك عنه",
+  "action": "delete",
+  "site": ""
+ },
+ {
+  "text": "ضفته",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "ضفت",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "تم",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "أوك",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "اوك",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "ماشي",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "خلصت",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "عملت",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "حلو",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "تسلم",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "تمام",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "برافو",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "كمل",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "استمر",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "لا",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "لأ",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "اه",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "مش عارف",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "ثانية",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "استنى",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "خلاص",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "بص",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "طيب",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "شكراً",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "شكرا يا باشا",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "متشكر جداً",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "الله ينور",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "جزاك الله خير",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "هاي",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "أهلاً",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "صباح الخير",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "إزيك",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "ازيك عامل ايه",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "مساء الفل",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "وحشتني",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "البوت بطيء",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "مش شغال",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "الرد متأخر ليه",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "إزاي أربط حساب؟",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "هل تقدر تربط حسابي؟",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "بتعرف تحفظ باسوردات؟",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "الربط ده آمن؟",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "فين ألاقي الحسابات المحفوظة؟",
+  "action": "list",
+  "site": ""
+ },
+ {
+  "text": "إيه فايدة ربط الحسابات",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "ممكن تشرحلي الربط بيشتغل إزاي",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "الربط مش شغال عندي",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "عايز أعرف نظام الحسابات ده",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "ليه الربط محتاج جوجل",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "قولي إيه أخبار النهاردة",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "اشرحلي بايثون",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "إيه أفضل لابتوب للدراسة",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "اكتبلي إيميل لشركة",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "اعمللي خطة مذاكرة لأسبوع",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "لخصلي المقال ده",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "ترجم الجملة دي",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "إيه عاصمة فرنسا",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "احسبلي ٢٥٪ من ٨٠٠",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "اكتب كود بايثون يقرأ ملف",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "أنا بستخدم جيت هاب كتير",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "github.com موقع حلو",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "فيسبوك بقى وحش",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "فتحت يوتيوب الصبح",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "جوجل عندها خدمات كتير",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "بحب انستجرام",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "تلجرام أسرع من واتساب",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "شوفت لينكد إن امبارح",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "أمازون فيها عروض",
+  "action": "none",
+  "site": ""
+ },
+ {
+  "text": "تويتر بقت اكس",
+  "action": "none",
+  "site": ""
+ }
+]
