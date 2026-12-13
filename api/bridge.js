@@ -5,6 +5,7 @@ import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, readJson, writeJson } from '../lib/feats.js';
 import { imageIntent, generateImage, editIntent, editImage } from '../lib/img.js';
 import { timingSafeEqual } from 'node:crypto';
+import { probe } from '../lib/web.js';
 
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
 function toWhatsApp(t) { return t.replace(/\*\*([^*]+)\*\*/g, '*$1*').replace(/^\s*\* /gm, '- ').replace(/^#{1,6}\s*/gm, '').trim(); }
@@ -27,6 +28,7 @@ export async function POST(request) {
   const text = String(b.text || '').trim();
   if (!phone || (!text && !b.image)) return J({ texts: [] });
   const mkey = 'wb_' + phone.slice(0, 30);
+  try { await probe({ uid: phone, branch: 'bridge:entry', msg: text }); } catch (e) {}
   const name = String(b.name || '').slice(0, 60);
   const out = { texts: [] };
   try {
@@ -59,9 +61,10 @@ export async function POST(request) {
     if (!b.image) {
       try {
         const cmd = await handleCommand({ mkey, phone, uid: '', name, text, notify: async () => {} });
-        if (cmd) { h.push({ role: 'user', text }); h.push({ role: 'model', text: cmd }); await compact(mem); await saveMem(mkey, mem); out.texts.push(cmd); await recordUse(mkey, name, phone, '', Date.now()); return J(out); }
+        if (cmd) { try { await probe({ uid: phone, branch: 'bridge:cmd', msg: text }); } catch (e) {} h.push({ role: 'user', text }); h.push({ role: 'model', text: cmd }); await compact(mem); await saveMem(mkey, mem); out.texts.push(cmd); await recordUse(mkey, name, phone, '', Date.now()); return J(out); }
       } catch (e) { console.error('cmd failed', String(e.message || e).slice(0, 200)); }
     }
+    try { await probe({ uid: phone, branch: 'bridge:model', msg: text }); } catch (e) {}
     const img = b.image ? { mime: b.mime || 'image/jpeg', data: b.image } : null;
     const userText = b.image ? (text || 'اشرحلي الصورة دي وقولي إيه اللي فيها.') : text;
     h.push({ role: 'user', text: userText + (img ? ' [المستخدم بعت صورة]' : '') });
