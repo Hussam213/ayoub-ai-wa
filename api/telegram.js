@@ -1,5 +1,6 @@
 // Ayoub Ai Telegram webhook - same brain (memory, images, links, stats) as the WhatsApp bot. Free serverless function.
 import { loadMem, saveMem, compact, ask, liteText } from '../lib/brain.js';
+import { webIntent, webTask } from '../lib/web.js';
 import { recordUse } from '../lib/stats.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
@@ -335,6 +336,20 @@ export async function POST(request) {
           await compact(mem); await saveMem(key, mem);
           await stat(); return new Response('ok', { status: 200 });
         } catch (e) { console.error('tg edit failed', String(e.message || e).slice(0, 200)); }
+        const wq = webIntent(ft);
+        if (wq) {
+          try {
+            call('sendChatAction', { chat_id: chat, action: 'typing' });
+            const w = await webTask(wq);
+            if (w && w.answer) {
+              await send(chat, toTg(w.answer), replyTo);
+              h.push({ role: 'user', text: ft });
+              h.push({ role: 'model', text: w.note || w.answer.slice(0, 400) });
+              await compact(mem); await saveMem(key, mem);
+              await stat(); return new Response('ok', { status: 200 });
+            }
+          } catch (e) { console.error('tg web failed', String(e.message || e).slice(0, 200)); }
+        }
       }
       let img = null, userText = text || 'اشرحلي الصورة دي وقولي إيه اللي فيها.';
       if (grp && rp && (rp.text || rp.caption) && !m.photo) userText += '\n[رسالة مردود عليها: ' + String(rp.text || rp.caption).slice(0, 1500) + ']';

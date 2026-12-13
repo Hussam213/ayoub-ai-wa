@@ -3,6 +3,7 @@ import { loadMem, saveMem, compact, ask, liteText, WA_NOTE } from '../lib/brain.
 import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, ADMIN_PHONE } from '../lib/feats.js';
 import { imageIntent, generateImage, qualityRequest, generateQuality, waSendImage } from '../lib/img.js';
+import { webIntent, webTask } from '../lib/web.js';
 
 const GRAPH = 'https://graph.facebook.com/v24.0/';
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
@@ -116,6 +117,24 @@ export async function POST(request) {
                 await compact(mem); await saveMem(mkey, mem);
                 sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
               } catch (e) { console.error('img failed', String(e.message || e).slice(0, 200)); }
+            }
+          }
+          // web actions: open a real site, click/type, and answer from what it shows
+          if (m.type === 'text') {
+            const wq = webIntent(m.text.body);
+            if (wq) {
+              try {
+                const w = await webTask(wq);
+                if (w && w.answer) {
+                  await send(from, toWhatsApp(w.answer), pid, toUid);
+                  h.push({ role: 'user', text: m.text.body });
+                  h.push({ role: 'model', text: w.note || w.answer.slice(0, 400) });
+                  await compact(mem); await saveMem(mkey, mem);
+                  sentAlready = true;
+                  await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now());
+                  continue;
+                }
+              } catch (e) { console.error('web failed', String(e.message || e).slice(0, 200)); }
             }
           }
           // feature commands (quiz, reminders, plans, personas, invites) - text only
