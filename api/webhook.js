@@ -124,7 +124,7 @@ export async function POST(request) {
             const wq = webIntent(m.text.body);
             if (wq) {
               try {
-                const w = await webTask(wq);
+                const w = await webTask(wq, phone === ADMIN_PHONE ? 'ayoub-owner' : '');
                 if (w && w.answer) {
                   await send(from, toWhatsApp(w.answer), pid, toUid);
                   h.push({ role: 'user', text: m.text.body });

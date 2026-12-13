@@ -340,7 +340,7 @@ export async function POST(request) {
         if (wq) {
           try {
             call('sendChatAction', { chat_id: chat, action: 'typing' });
-            const w = await webTask(wq);
+            const w = await webTask(wq, isOwner ? 'ayoub-owner' : '');
             if (w && w.answer) {
               await send(chat, toTg(w.answer), replyTo);
               h.push({ role: 'user', text: ft });
