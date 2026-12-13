@@ -3,7 +3,7 @@ import { loadMem, saveMem, compact, ask, liteText, WA_NOTE } from '../lib/brain.
 import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, ADMIN_PHONE } from '../lib/feats.js';
 import { imageIntent, generateImage, qualityRequest, generateQuality, waSendImage } from '../lib/img.js';
-import { webIntent, webTask, loginLink, vaultList, vaultDelete } from '../lib/web.js';
+import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent } from '../lib/web.js';
 
 const GRAPH = 'https://graph.facebook.com/v24.0/';
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
@@ -119,45 +119,40 @@ export async function POST(request) {
               } catch (e) { console.error('img failed', String(e.message || e).slice(0, 200)); }
             }
           }
-          // owner-only: connect / list / forget a stored login (vault Worker).
-          // A leading vault verb always wins: it is handled here, before the web-task
-          // path and before the model, so a link in the message cannot hijack it.
+          // owner-only: stored logins. His phrasing is read by a cheap classifier first,
+          // so any wording reaches this block before the web-task path and before the
+          // model, URL or no URL. Non-owners never get here.
           if (m.type === 'text' && phone === ADMIN_PHONE) {
             const vt = String(m.text.body || '').trim();
             const vn = vt.replace(/https?:\/\//ig, ' ').replace(/\bwww\./ig, ' ').trim();
-            const siteIn = (t) => { const mm = /([a-z0-9-]+(?:\.[a-z0-9-]{2,})+)/i.exec(t); return mm ? mm[1].toLowerCase() : ''; };
-            const LINK_VERB = /^(?:اربط|أربط|اربطة|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i;
-            const DEL_VERB = /^(?:امسح|أمسح|احذف|أحذف|شيل)/i;
-            if (LINK_VERB.test(vt)) {
-              const site = siteIn(vn);
-              if (!site) {
-                await send(from, 'اربط أنهي موقع؟ اكتب مثلًا: اربط github.com', pid, toUid);
+            const siteOf = (t) => { const mm = /([a-z0-9-]+(?:\.[a-z0-9-]{2,})+)/i.exec(t); return mm ? mm[1].toLowerCase() : ''; };
+            let vi = null;
+            try { vi = await vaultIntent(vt); } catch (e) { vi = null; }
+            if (!vi) {  // classifier unavailable: keep the plain commands working
+              if (/^(?:اربط|أربط|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i.test(vt)) vi = { action: 'connect', site: siteOf(vn) };
+              else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(vt)) vi = { action: 'delete', site: siteOf(vn) };
+              else if (/^(?:الحسابات|حساباتي|حساباتى)\s*$/i.test(vt)) vi = { action: 'list', site: '' };
+            }
+            if (vi && ['connect', 'list', 'delete'].indexOf(vi.action) >= 0) {
+              const site = siteOf(vi.site) || siteOf(vn);
+              if (vi.action === 'list') {
+                const v = await vaultList(phone);
+                await send(from, v.sites ? (v.sites.length ? 'الحسابات المحفوظة عندك:\n- ' + v.sites.join('\n- ') : 'لسه مفيش حسابات محفوظة.') : '⚠️ ' + v.err, pid, toUid);
+              } else if (vi.action === 'delete') {
+                if (!site) await send(from, 'أي موقع تحب أمسح بياناته؟', pid, toUid);
+                else {
+                  const v = await vaultDelete(site, phone);
+                  await send(from, v.ok ? 'تم مسح بيانات ' + site + '.' : '⚠️ ' + v.err, pid, toUid);
+                }
               } else {
-                const l = await loginLink(site, phone);
-                await send(from, l.url
-                  ? 'تمام. افتح اللينك ده وسجّل دخول على ' + l.site + ':\n' + l.url + '\n\nاللينك بيتستخدم مرة واحدة وبيخلص بعد 10 دقايق.'
-                  : '⚠️ ' + l.err, pid, toUid);
+                if (!site) await send(from, 'أي موقع تحب أربطه؟ ابعتهولي وأنا أجهّزلك لينك تسجيل الدخول.', pid, toUid);
+                else {
+                  const l = await loginLink(site, phone);
+                  await send(from, l.url
+                    ? 'تمام. افتح اللينك ده وسجّل دخول على ' + l.site + ':\n' + l.url + '\n\nاللينك بيتستخدم مرة واحدة وبيخلص بعد 10 دقايق.'
+                    : '⚠️ ' + l.err, pid, toUid);
+                }
               }
-              sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
-            }
-            if (DEL_VERB.test(vt)) {
-              const site = siteIn(vn);
-              if (!site) {
-                await send(from, 'امسح أنهي موقع؟ اكتب مثلًا: امسح github.com', pid, toUid);
-              } else {
-                const v = await vaultDelete(site, phone);
-                await send(from, v.ok ? 'تم مسح بيانات ' + site + '.' : '⚠️ ' + v.err, pid, toUid);
-              }
-              sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
-            }
-            if (/^(?:الحسابات|حساباتي|حساباتى)\s*$/i.test(vt)) {
-              const v = await vaultList(phone);
-              await send(from, v.sites ? (v.sites.length ? 'الحسابات المحفوظة:\n- ' + v.sites.join('\n- ') : 'مفيش حسابات محفوظة.') : '⚠️ ' + v.err, pid, toUid);
-              sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
-            }
-            // owner talking about the feature in his own words: answer, never let the model refuse
-            if (vt.length <= 140 && /(اربط|أربط|ربط|سجل دخول|ضيف حساب|حساباتي|حساباتى)/.test(vt)) {
-              await send(from, 'اربط أنهي موقع؟ اكتب مثلًا: اربط github.com\nوبعد كده: حساباتي (يعرض المحفوظ) أو امسح github.com (يمسحه)', pid, toUid);
               sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
             }
           }
