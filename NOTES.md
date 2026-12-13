@@ -48,7 +48,35 @@ Vercel project `ayoub-ai-wa` (project `prj_yUpQj4FX614RAvfx80OidjI7zAhw`, team
 the project was redeployed. The project-scoped Vercel token used for that lives in the vault as
 "Vercel token (Ayoub Ai wa env)" and expires 13 Dec 2027.
 
+
+## Dec 13, 17:10 - the owner's web task now runs inside his saved session
+
+What was wrong: `webTask(q, 'ayoub-owner')` handed Firecrawl a profile name that was
+never populated, so every owner web task browsed anonymously, hit the site's login
+page, and the answer said "I can't sign in, do it yourself". The stored login in the
+Worker vault was never consulted at all.
+
+Now: `webTask(q, {id})` for the owner calls the Worker `POST /run` (bot key +
+x-user-id), which resolves the stored login by host+path and drives the per-owner
+browser profile. Anonymous callers keep the old Firecrawl path. `webTask` also takes
+`{id, url}` so "ابعت الQR اللي على الموقع" with no link resolves to a site he saved.
+
+Honesty rules: the Worker's `session` flag means a login is stored, not that we are
+inside. `loginGate(page)` decides: a page that only offers Google sign-in, or one
+with a password field, is a wall. When it is a wall the answer says so, and
+`gateTail()` adds either the connect link (password form, one link per message) or an
+honest "this site is Google-only, no saved password can open it - send me a
+screenshot" line. The header says "🔐 دخلت بجلستك المحفوظة" only when we are actually
+through.
+
+Verified live: test owner + the-internet.herokuapp.com/login -> /run returned
+"You logged into a secure area! Logged in as tomsmith" (session true). His own site
+(s82461363-glitch.github.io/Elite-Center) is Google-only, so with a stored username and
+password the page stays on its login gate: answer now says that plainly instead of
+pretending, and offers the screenshot route.
+
 ## Still open
 
-- The site (`hussam213.github.io/ayoub-ai`) still calls Firecrawl directly with no per-user gate.
-- The Worker has no `/run` step-runner route yet; the site does its own browser calls.
+- A Google-only site still cannot be driven: no stored password opens it, and a screenshot
+  of a logged-in page is not possible from an anonymous browser.
+- The bot cannot yet send a screenshot of a page it opened (image answers are text only).

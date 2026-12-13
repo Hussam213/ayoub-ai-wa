@@ -1,6 +1,6 @@
 // Ayoub Ai Telegram webhook - same brain (memory, images, links, stats) as the WhatsApp bot. Free serverless function.
 import { loadMem, saveMem, compact, ask, liteText } from '../lib/brain.js';
-import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink } from '../lib/web.js';
+import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink, gateTail } from '../lib/web.js';
 import { recordUse } from '../lib/stats.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
@@ -371,19 +371,38 @@ export async function POST(request) {
           await compact(mem); await saveMem(key, mem);
           await stat(); return new Response('ok', { status: 200 });
         } catch (e) { console.error('tg edit failed', String(e.message || e).slice(0, 200)); }
+        const runWeb = async (wq2, opts) => {
+          call('sendChatAction', { chat_id: chat, action: 'typing' });
+          const w = await webTask(wq2, opts);
+          if (!w || !w.answer) return false;
+          // One link per message: the connect link is only added when the answer has none.
+          let msg = w.answer;
+          if (isOwner && !/https?:\/\//i.test(msg)) msg += await gateTail(w, '201032240733');
+          await send(chat, toTg(msg), replyTo);
+          h.push({ role: 'user', text: wq2 });
+          h.push({ role: 'model', text: w.note || w.answer.slice(0, 400) });
+          await compact(mem); await saveMem(key, mem);
+          await stat();
+          return true;
+        };
         const wq = webIntent(ft);
         if (wq) {
           try {
-            call('sendChatAction', { chat_id: chat, action: 'typing' });
-            const w = await webTask(wq, isOwner ? 'ayoub-owner' : '');
-            if (w && w.answer) {
-              await send(chat, toTg(w.answer), replyTo);
-              h.push({ role: 'user', text: ft });
-              h.push({ role: 'model', text: w.note || w.answer.slice(0, 400) });
-              await compact(mem); await saveMem(key, mem);
-              await stat(); return new Response('ok', { status: 200 });
-            }
+            if (await runWeb(wq, isOwner ? { id: '201032240733' } : null)) return new Response('ok', { status: 200 });
           } catch (e) { console.error('tg web failed', String(e.message || e).slice(0, 200)); }
+        } else if (isOwner && text && text.length < 200 &&
+          /(الموقع|الصفحة|الصفحه|المنصة|المنصه|السايت)/.test(text) &&
+          /(ابعت|هات|وريني|افتح|اقرأ|اقرا|شوف|صوّر|صور|سكرين|QR|كيو\s*ار|دخل|سجّل|سجل)/i.test(text)) {
+          // "ابعت الQR اللي على الموقع" with no link: go to the site he already saved.
+          try {
+            const v = await vaultList('201032240733');
+            const sites = (v && v.sites) || [];
+            if (sites.length) {
+              const last = recentLink('201032240733');
+              const site = sites.length === 1 ? sites[0] : (last && sites.indexOf(last.site) >= 0 ? last.site : sites[0]);
+              if (await runWeb(text, { id: '201032240733', url: 'https://' + site + '/' })) return new Response('ok', { status: 200 });
+            }
+          } catch (e) { console.error('tg web site failed', String(e.message || e).slice(0, 200)); }
         }
       }
       let img = null, userText = text || 'اشرحلي الصورة دي وقولي إيه اللي فيها.';

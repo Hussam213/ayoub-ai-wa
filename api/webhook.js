@@ -3,7 +3,7 @@ import { loadMem, saveMem, compact, ask, liteText, WA_NOTE } from '../lib/brain.
 import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, ADMIN_PHONE } from '../lib/feats.js';
 import { imageIntent, generateImage, qualityRequest, generateQuality, waSendImage } from '../lib/img.js';
-import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink } from '../lib/web.js';
+import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink, gateTail } from '../lib/web.js';
 
 const GRAPH = 'https://graph.facebook.com/v24.0/';
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
@@ -168,9 +168,11 @@ export async function POST(request) {
             const wq = webIntent(m.text.body);
             if (wq) {
               try {
-                const w = await webTask(wq, phone === ADMIN_PHONE ? 'ayoub-owner' : '');
+                const w = await webTask(wq, phone === ADMIN_PHONE ? { id: ADMIN_PHONE } : null);
                 if (w && w.answer) {
-                  await send(from, toWhatsApp(w.answer), pid, toUid);
+                  let msg = w.answer;
+                  if (phone === ADMIN_PHONE && !/https?:\/\//i.test(msg)) msg += await gateTail(w, ADMIN_PHONE);
+                  await send(from, toWhatsApp(msg), pid, toUid);
                   h.push({ role: 'user', text: m.text.body });
                   h.push({ role: 'model', text: w.note || w.answer.slice(0, 400) });
                   await compact(mem); await saveMem(mkey, mem);

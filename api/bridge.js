@@ -5,7 +5,7 @@ import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, readJson, writeJson, ADMIN_PHONE } from '../lib/feats.js';
 import { imageIntent, generateImage, editIntent, editImage } from '../lib/img.js';
 import { timingSafeEqual } from 'node:crypto';
-import { loginLink, vaultList, vaultDelete, vaultIntent, webIntent, webTask, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink } from '../lib/web.js';
+import { loginLink, vaultList, vaultDelete, vaultIntent, webIntent, webTask, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink, gateTail } from '../lib/web.js';
 
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
 function toWhatsApp(t) { return t.replace(/\*\*([^*]+)\*\*/g, '*$1*').replace(/^\s*\* /gm, '- ').replace(/^#{1,6}\s*/gm, '').trim(); }
@@ -95,9 +95,11 @@ export async function POST(request) {
       const wq = webIntent(text);
       if (wq) {
         try {
-          const w = await webTask(wq, phone === ADMIN_PHONE ? 'ayoub-owner' : '');
+          const w = await webTask(wq, phone === ADMIN_PHONE ? { id: ADMIN_PHONE } : null);
           if (w && w.answer) {
-            const a = toWhatsApp(w.answer);
+            let msg = w.answer;
+            if (phone === ADMIN_PHONE && !/https?:\/\//i.test(msg)) msg += await gateTail(w, ADMIN_PHONE);
+            const a = toWhatsApp(msg);
             h.push({ role: 'user', text }); h.push({ role: 'model', text: w.note || a.slice(0, 400) });
             await compact(mem); await saveMem(mkey, mem);
             out.texts.push(a); await recordUse(mkey, name, phone, '', Date.now());
