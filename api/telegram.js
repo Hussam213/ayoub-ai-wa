@@ -1,6 +1,6 @@
 // Ayoub Ai Telegram webhook - same brain (memory, images, links, stats) as the WhatsApp bot. Free serverless function.
 import { loadMem, saveMem, compact, ask, liteText } from '../lib/brain.js';
-import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, probe } from '../lib/web.js';
+import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, probe, siteKeyOf, noLink } from '../lib/web.js';
 import { recordUse } from '../lib/stats.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
@@ -265,21 +265,21 @@ export async function POST(request) {
     if (isOwner && !grp && text) try {
       const VO = '201032240733';  // the owner's vault identity, shared with his WhatsApp bot
       const vn = text.replace(/https?:\/\//ig, ' ').replace(/\bwww\./ig, ' ').trim();
-      const siteOf = (t) => { const mm = /([a-z0-9-]+(?:\.[a-z0-9-]{2,})+)/i.exec(t); return mm ? mm[1].toLowerCase() : ''; };
+      
       let vi = null;
       try { vi = await vaultIntent(text); } catch (e) { vi = null; }
       if (!vi) {
-        if (/^(?:اربط|أربط|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i.test(text)) vi = { action: 'connect', site: siteOf(vn) };
-        else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(text)) vi = { action: 'delete', site: siteOf(vn) };
+        if (/^(?:اربط|أربط|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i.test(text)) vi = { action: 'connect', site: siteKeyOf(vn) };
+        else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(text)) vi = { action: 'delete', site: siteKeyOf(vn) };
         else if (/^(?:الحسابات|حساباتي|حساباتى)\s*$/i.test(text)) vi = { action: 'list', site: '' };
       }
       try { await probe({ uid: VO, branch: 'telegram:intent=' + (vi ? vi.action : 'null'), msg: text, site: (vi && vi.site) || '' }); } catch (e) {}
       if (vi && ['connect', 'list', 'delete'].indexOf(vi.action) >= 0) {
-        const site = siteOf(vi.site) || siteOf(vn);
+        const site = siteKeyOf(vn) || siteKeyOf(vi.site);
         let reply;
         if (vi.action === 'list') {
           const v = await vaultList(VO);
-          reply = v.sites ? (v.sites.length ? 'الحسابات المحفوظة عندك:\n- ' + v.sites.join('\n- ') : 'لسه مفيش حسابات محفوظة.') : '⚠️ ' + v.err;
+          reply = v.sites ? (v.sites.length ? 'الحسابات المحفوظة عندك:\n- ' + v.sites.map(noLink).join('\n- ') : 'لسه مفيش حسابات محفوظة.') : '⚠️ ' + v.err;
         } else if (vi.action === 'delete') {
           if (!site) reply = 'أي موقع تحب أمسح بياناته؟';
           else { const v = await vaultDelete(site, VO); reply = v.ok ? 'تم مسح بيانات ' + site + '.' : '⚠️ ' + v.err; }
@@ -287,7 +287,7 @@ export async function POST(request) {
         else {
           const l = await loginLink(site, VO);
           reply = l.url
-            ? 'تمام. افتح اللينك ده وسجّل دخول على ' + l.site + ':\n' + l.url + '\n\nاللينك بيتستخدم مرة واحدة وبيخلص بعد 10 دقايق.'
+            ? 'تمام. افتح اللينك ده وسجّل دخول (صالح مرة واحدة ولمدة 10 دقايق):\n' + l.url
             : '⚠️ ' + l.err;
         }
         await send(chat, toTg(reply), replyTo);

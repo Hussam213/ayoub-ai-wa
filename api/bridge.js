@@ -5,7 +5,7 @@ import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, readJson, writeJson, ADMIN_PHONE } from '../lib/feats.js';
 import { imageIntent, generateImage, editIntent, editImage } from '../lib/img.js';
 import { timingSafeEqual } from 'node:crypto';
-import { probe, loginLink, vaultList, vaultDelete, vaultIntent, webIntent, webTask } from '../lib/web.js';
+import { probe, loginLink, vaultList, vaultDelete, vaultIntent, webIntent, webTask, siteKeyOf, noLink } from '../lib/web.js';
 
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
 function toWhatsApp(t) { return t.replace(/\*\*([^*]+)\*\*/g, '*$1*').replace(/^\s*\* /gm, '- ').replace(/^#{1,6}\s*/gm, '').trim(); }
@@ -62,20 +62,20 @@ export async function POST(request) {
     // by the cheap classifier first, so any wording lands here before the model.
     if (!b.image && phone === ADMIN_PHONE) {
       const vn = text.replace(/https?:\/\//ig, ' ').replace(/\bwww\./ig, ' ').trim();
-      const siteOf = (t) => { const mm = /([a-z0-9-]+(?:\.[a-z0-9-]{2,})+)/i.exec(t); return mm ? mm[1].toLowerCase() : ''; };
+      
       let vi = null;
       try { vi = await vaultIntent(text); } catch (e) { vi = null; }
       if (!vi) {
-        if (/^(?:اربط|أربط|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i.test(text)) vi = { action: 'connect', site: siteOf(vn) };
-        else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(text)) vi = { action: 'delete', site: siteOf(vn) };
+        if (/^(?:اربط|أربط|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i.test(text)) vi = { action: 'connect', site: siteKeyOf(vn) };
+        else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(text)) vi = { action: 'delete', site: siteKeyOf(vn) };
         else if (/^(?:الحسابات|حساباتي|حساباتى)\s*$/i.test(text)) vi = { action: 'list', site: '' };
       }
       try { await probe({ uid: phone, branch: 'bridge:intent=' + (vi ? vi.action : 'null'), msg: text, site: (vi && vi.site) || '' }); } catch (e) {}
       if (vi && ['connect', 'list', 'delete'].indexOf(vi.action) >= 0) {
-        const site = siteOf(vi.site) || siteOf(vn);
+        const site = siteKeyOf(vn) || siteKeyOf(vi.site);
         if (vi.action === 'list') {
           const v = await vaultList(phone);
-          out.texts.push(v.sites ? (v.sites.length ? 'الحسابات المحفوظة عندك:\n- ' + v.sites.join('\n- ') : 'لسه مفيش حسابات محفوظة.') : '⚠️ ' + v.err);
+          out.texts.push(v.sites ? (v.sites.length ? 'الحسابات المحفوظة عندك:\n- ' + v.sites.map(noLink).join('\n- ') : 'لسه مفيش حسابات محفوظة.') : '⚠️ ' + v.err);
         } else if (vi.action === 'delete') {
           if (!site) out.texts.push('أي موقع تحب أمسح بياناته؟');
           else { const v = await vaultDelete(site, phone); out.texts.push(v.ok ? 'تم مسح بيانات ' + site + '.' : '⚠️ ' + v.err); }
@@ -83,7 +83,7 @@ export async function POST(request) {
         else {
           const l = await loginLink(site, phone);
           out.texts.push(l.url
-            ? 'تمام. افتح اللينك ده وسجّل دخول على ' + l.site + ':\n' + l.url + '\n\nاللينك بيتستخدم مرة واحدة وبيخلص بعد 10 دقايق.'
+            ? 'تمام. افتح اللينك ده وسجّل دخول (صالح مرة واحدة ولمدة 10 دقايق):\n' + l.url
             : '⚠️ ' + l.err);
         }
         await recordUse(mkey, name, phone, '', Date.now());
