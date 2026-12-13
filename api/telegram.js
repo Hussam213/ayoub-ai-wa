@@ -379,6 +379,12 @@ export async function POST(request) {
           let msg = w.answer;
           if (isOwner && !/https?:\/\//i.test(msg)) msg += await gateTail(w, '201032240733');
           await send(chat, toTg(msg), replyTo);
+          // One screenshot of the page it ended on, next to the text answer. A failed
+          // upload must never cost him the answer, so this never throws.
+          if (w.shot) {
+            try { await tgSendPhoto(process.env.TG_TOKEN, chat, w.shot, '📸 آخر صفحة وصلتلها', replyTo); }
+            catch (e) { console.error('tg shot', String(e.message || e).slice(0, 120)); }
+          }
           h.push({ role: 'user', text: wq2 });
           h.push({ role: 'model', text: w.note || w.answer.slice(0, 400) });
           await compact(mem); await saveMem(key, mem);

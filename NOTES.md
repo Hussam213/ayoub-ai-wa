@@ -75,8 +75,20 @@ Verified live: test owner + the-internet.herokuapp.com/login -> /run returned
 password the page stays on its login gate: answer now says that plainly instead of
 pretending, and offers the screenshot route.
 
+
+## Dec 13, 17:35 - a screenshot of the page it ended on
+
+`/run` takes `shot: true` and returns a base64 JPEG of the final page state, captured inside
+the same Firecrawl interact session (no second session, no extra credit). Note for whoever
+touches this: `page.screenshot({encoding:'base64'})` returns nothing in this Playwright build -
+the buffer comes back and is converted with `.toString('base64')`. Viewport is 1920x993, JPEG
+q60, ~50KB.
+
+The bot sends it as a Telegram photo right after the text answer ("📸 آخر صفحة وصلتلها").
+A failed upload never costs the answer: the send is wrapped and only logs. Owner runs only,
+so a screenshot is only ever of a page reached in the owner's own session.
+
 ## Still open
 
 - A Google-only site still cannot be driven: no stored password opens it, and a screenshot
   of a logged-in page is not possible from an anonymous browser.
-- The bot cannot yet send a screenshot of a page it opened (image answers are text only).
