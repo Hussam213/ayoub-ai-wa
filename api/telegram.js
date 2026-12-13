@@ -391,13 +391,15 @@ export async function POST(request) {
           await stat();
           return true;
         };
-        const wq = webIntent(ft);
+        // "ابعت سكرين شوت" always belongs to the browser task, link or not.
+        const shotAsk = /(سكرين|سكرين\s*شوت|screenshot|صورة\s*من\s*الصفحة|صور(?:ة)?\s*الصفحة|وريني\s*شكل)/i.test(String(text || ''));
+        const wq = webIntent(ft) || (shotAsk && /https?:\/\//i.test(ft) ? ft : null);
         if (wq) {
           try {
             if (await runWeb(wq, isOwner ? { id: '201032240733' } : null)) return new Response('ok', { status: 200 });
           } catch (e) { console.error('tg web failed', String(e.message || e).slice(0, 200)); }
         } else if (isOwner && text && text.length < 200 &&
-          /(الموقع|الصفحة|الصفحه|المنصة|المنصه|السايت)/.test(text) &&
+          (shotAsk || /(الموقع|الصفحة|الصفحه|المنصة|المنصه|السايت)/.test(text)) &&
           /(ابعت|هات|وريني|افتح|اقرأ|اقرا|شوف|صوّر|صور|سكرين|QR|كيو\s*ار|دخل|سجّل|سجل)/i.test(text)) {
           // "ابعت الQR اللي على الموقع" with no link: go to the site he already saved.
           try {

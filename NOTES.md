@@ -88,6 +88,29 @@ The bot sends it as a Telegram photo right after the text answer ("📸 آخر �
 A failed upload never costs the answer: the send is wrapped and only logs. Owner runs only,
 so a screenshot is only ever of a page reached in the owner's own session.
 
+
+## Dec 13, 17:45 - "the bot says it cannot send screenshots" (fix 2)
+
+He asked "افتح <link> و ابعت اسكرين منه" and got an answer that claimed the assistant is
+text-only. Two real causes:
+
+1. The answer prompt never told the model a screenshot was attached, so the model made up
+   a text-only limitation in its own words. The prompt now carries the fact (`shotOk`):
+   when an image is attached it must not claim a text limit, and when there is no image it
+   says the screenshot did not come through instead of inventing a capability limit.
+   The general system prompt got the same line, so the non-web path cannot claim it either.
+2. The screenshot could go missing: the Firecrawl interact call answers "Forbidden." now
+   and then, which left `shot` empty. Now three interact attempts with backoff, and if all
+   fail the page screenshot from the scrape itself is used instead (same profile, same
+   session, one extra format, no second browser session).
+
+Routing: an explicit screenshot request ("ابعت سكرين", "screenshot", "وريني شكل") now
+always goes to the web task, with a link or without one (resolving the site he saved).
+
+Also: `loginGate` used to call any page containing the word "password" a sign-in wall, so a
+demo site listing "Form Authentication" got a connect link. The Worker now reports whether a
+visible password box actually exists (`hasPassword`) and that is the signal.
+
 ## Still open
 
 - A Google-only site still cannot be driven: no stored password opens it, and a screenshot
