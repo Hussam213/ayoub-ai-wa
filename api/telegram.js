@@ -1,6 +1,6 @@
 // Ayoub Ai Telegram webhook - same brain (memory, images, links, stats) as the WhatsApp bot. Free serverless function.
 import { loadMem, saveMem, compact, ask, liteText } from '../lib/brain.js';
-import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink } from '../lib/web.js';
+import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink } from '../lib/web.js';
 import { recordUse } from '../lib/stats.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
@@ -268,6 +268,7 @@ export async function POST(request) {
       
       let vi = null;
       try { vi = await vaultIntent(text); } catch (e) { vi = null; }
+      vi = vaultIntentGuard(text, vi);
       if (!vi) {
         if (/^(?:اربط|أربط|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i.test(text)) vi = { action: 'connect', site: siteKeyOf(vn) };
         else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(text)) vi = { action: 'delete', site: siteKeyOf(vn) };
@@ -282,9 +283,10 @@ export async function POST(request) {
         } else if (vi.action === 'delete') {
           if (!site) reply = 'أي موقع تحب أمسح بياناته؟';
           else { const v = await vaultDelete(site, VO); reply = v.ok ? 'تم مسح بيانات ' + site + '.' : '⚠️ ' + v.err; }
-        } else if (!site) reply = 'أي موقع تحب أربطه؟ ابعتهولي وأنا أجهّزلك لينك تسجيل الدخول.';
+        } else if (!site) { const last = recentLink(VO); reply = last ? 'تمام، اللينك اللي بعتهولك لسه شغال (10 دقايق من وقت ما بعتّه). لو خلص، ابعت اسم الموقع تاني وأنا أجهّزلك واحد جديد.' : 'أي موقع تحب أربطه؟ ابعتهولي وأنا أجهّزلك لينك تسجيل الدخول.'; }
         else {
           const l = await loginLink(site, VO);
+          if (l.url) rememberLink(VO, site);
           reply = l.url
             ? 'تمام. افتح اللينك ده وسجّل دخول (صالح مرة واحدة ولمدة 10 دقايق):\n' + l.url
             : '⚠️ ' + l.err;

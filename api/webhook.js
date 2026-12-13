@@ -3,7 +3,7 @@ import { loadMem, saveMem, compact, ask, liteText, WA_NOTE } from '../lib/brain.
 import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, ADMIN_PHONE } from '../lib/feats.js';
 import { imageIntent, generateImage, qualityRequest, generateQuality, waSendImage } from '../lib/img.js';
-import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink } from '../lib/web.js';
+import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink } from '../lib/web.js';
 
 const GRAPH = 'https://graph.facebook.com/v24.0/';
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
@@ -128,6 +128,7 @@ export async function POST(request) {
             
             let vi = null;
             try { vi = await vaultIntent(vt); } catch (e) { vi = null; }
+            vi = vaultIntentGuard(vt, vi);
             if (!vi) {  // classifier unavailable: keep the plain commands working
               if (/^(?:اربط|أربط|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i.test(vt)) vi = { action: 'connect', site: siteKeyOf(vn) };
               else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(vt)) vi = { action: 'delete', site: siteKeyOf(vn) };
@@ -145,9 +146,15 @@ export async function POST(request) {
                   await send(from, v.ok ? 'تم مسح بيانات ' + site + '.' : '⚠️ ' + v.err, pid, toUid);
                 }
               } else {
-                if (!site) await send(from, 'أي موقع تحب أربطه؟ ابعتهولي وأنا أجهّزلك لينك تسجيل الدخول.', pid, toUid);
+                if (!site) {
+                  const last = recentLink(phone);
+                  await send(from, last
+                    ? 'تمام، اللينك اللي بعتهولك لسه شغال (10 دقايق من وقت ما بعتّه). لو خلص، ابعت اسم الموقع تاني وأنا أجهّزلك واحد جديد.'
+                    : 'أي موقع تحب أربطه؟ ابعتهولي وأنا أجهّزلك لينك تسجيل الدخول.', pid, toUid);
+                }
                 else {
                   const l = await loginLink(site, phone);
+                  if (l.url) rememberLink(phone, site);
                   await send(from, l.url
                     ? 'تمام. افتح اللينك ده وسجّل دخول (صالح مرة واحدة ولمدة 10 دقايق):\n' + l.url
                     : '⚠️ ' + l.err, pid, toUid);

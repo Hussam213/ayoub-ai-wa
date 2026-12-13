@@ -5,7 +5,7 @@ import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, readJson, writeJson, ADMIN_PHONE } from '../lib/feats.js';
 import { imageIntent, generateImage, editIntent, editImage } from '../lib/img.js';
 import { timingSafeEqual } from 'node:crypto';
-import { loginLink, vaultList, vaultDelete, vaultIntent, webIntent, webTask, siteKeyOf, noLink } from '../lib/web.js';
+import { loginLink, vaultList, vaultDelete, vaultIntent, webIntent, webTask, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink } from '../lib/web.js';
 
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
 function toWhatsApp(t) { return t.replace(/\*\*([^*]+)\*\*/g, '*$1*').replace(/^\s*\* /gm, '- ').replace(/^#{1,6}\s*/gm, '').trim(); }
@@ -64,6 +64,7 @@ export async function POST(request) {
       
       let vi = null;
       try { vi = await vaultIntent(text); } catch (e) { vi = null; }
+      vi = vaultIntentGuard(text, vi);
       if (!vi) {
         if (/^(?:اربط|أربط|ربط|سجل\s+دخول|ضيف\s+حساب|أضيف\s+حساب|اضيف\s+حساب)/i.test(text)) vi = { action: 'connect', site: siteKeyOf(vn) };
         else if (/^(?:امسح|أمسح|احذف|أحذف|شيل)/i.test(text)) vi = { action: 'delete', site: siteKeyOf(vn) };
@@ -77,9 +78,10 @@ export async function POST(request) {
         } else if (vi.action === 'delete') {
           if (!site) out.texts.push('أي موقع تحب أمسح بياناته؟');
           else { const v = await vaultDelete(site, phone); out.texts.push(v.ok ? 'تم مسح بيانات ' + site + '.' : '⚠️ ' + v.err); }
-        } else if (!site) out.texts.push('أي موقع تحب أربطه؟ ابعتهولي وأنا أجهّزلك لينك تسجيل الدخول.');
+        } else if (!site) { const last = recentLink(phone); out.texts.push(last ? 'تمام، اللينك اللي بعتهولك لسه شغال (10 دقايق من وقت ما بعتّه). لو خلص، ابعت اسم الموقع تاني وأنا أجهّزلك واحد جديد.' : 'أي موقع تحب أربطه؟ ابعتهولي وأنا أجهّزلك لينك تسجيل الدخول.'); }
         else {
           const l = await loginLink(site, phone);
+          if (l.url) rememberLink(phone, site);
           out.texts.push(l.url
             ? 'تمام. افتح اللينك ده وسجّل دخول (صالح مرة واحدة ولمدة 10 دقايق):\n' + l.url
             : '⚠️ ' + l.err);
