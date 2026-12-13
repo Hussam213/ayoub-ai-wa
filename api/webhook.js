@@ -3,7 +3,7 @@ import { loadMem, saveMem, compact, ask, liteText, WA_NOTE } from '../lib/brain.
 import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, ADMIN_PHONE } from '../lib/feats.js';
 import { imageIntent, generateImage, qualityRequest, generateQuality, waSendImage } from '../lib/img.js';
-import { webIntent, webTask } from '../lib/web.js';
+import { webIntent, webTask, loginLink, vaultList, vaultDelete } from '../lib/web.js';
 
 const GRAPH = 'https://graph.facebook.com/v24.0/';
 const SITE = 'https://hussam213.github.io/ayoub-ai/';
@@ -117,6 +117,29 @@ export async function POST(request) {
                 await compact(mem); await saveMem(mkey, mem);
                 sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
               } catch (e) { console.error('img failed', String(e.message || e).slice(0, 200)); }
+            }
+          }
+          // owner-only: connect / list / forget a stored login (vault Worker)
+          if (m.type === 'text' && phone === ADMIN_PHONE) {
+            const vt = String(m.text.body || '').trim();
+            let vm = /^(?:اربط|ربط|سجل دخول|ضيف حساب)\s+(?:لي\s+)?(?:على\s+)?([a-z0-9.-]+\.[a-z]{2,})(?:\s|$)/i.exec(vt);
+            if (vm) {
+              const l = await loginLink(vm[1].toLowerCase(), phone);
+              await send(from, l.url
+                ? 'تمام. افتح اللينك ده وسجّل دخول على ' + l.site + ':\n' + l.url + '\n\nاللينك بيتستخدم مرة واحدة وبيخلص بعد 10 دقايق.'
+                : '⚠️ ' + l.err, pid, toUid);
+              sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
+            }
+            if (/^(?:الحسابات|حساباتي|حساباتى)\s*$/i.test(vt)) {
+              const v = await vaultList(phone);
+              await send(from, v.sites ? (v.sites.length ? 'الحسابات المحفوظة:\n- ' + v.sites.join('\n- ') : 'مفيش حسابات محفوظة.') : '⚠️ ' + v.err, pid, toUid);
+              sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
+            }
+            vm = /^(?:امسح|احذف|شيل)\s+(?:حساب\s+)?([a-z0-9.-]+\.[a-z]{2,})\s*$/i.exec(vt);
+            if (vm) {
+              const v = await vaultDelete(vm[1].toLowerCase(), phone);
+              await send(from, v.ok ? 'تم مسح بيانات ' + vm[1] + '.' : '⚠️ ' + v.err, pid, toUid);
+              sentAlready = true; await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now()); continue;
             }
           }
           // web actions: open a real site, click/type, and answer from what it shows
