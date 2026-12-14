@@ -38,9 +38,14 @@ const OWNER_PHONE = '201032240733';
 const pairKey = (a, b) => [a, b].sort().join('_');
 
 // Anyone who signs in with an email may use the app, but the key behind it is the owner's
-// free Gemini key, so each person and the whole app have a ceiling. The owner and the people
-// he accepted as peers are never counted.
-const FREE = { hour: 10, day: 30, all: 300 };
+// free key, so each person and the whole app have a ceiling. The owner and the people he
+// accepted as peers are never counted.
+//
+// The hourly bucket used to stop the owner too, at ten messages, which is our own ceiling and
+// not the provider's: he hit it while testing his own app. Now the hourly guard belongs to
+// guests only. What protects the free quota for everybody is the day, and when a day is spent
+// the reply says exactly that instead of asking him to wait a while.
+const FREE = { userHour: 12, userDay: 40, ownerDay: 250, all: 500 };
 const cairo = (ms) => new Date(ms + 2 * 3600 * 1000).toISOString();
 const dayKey = () => cairo(Date.now()).slice(0, 10);
 const hourKey = () => cairo(Date.now()).slice(0, 13);
@@ -55,20 +60,33 @@ async function blobPutJson(k, o) {
 }
 
 // One soft counter per person per day (with an hourly bucket inside it) and one for the app.
-async function takeFreeSlot(uid) {
+async function takeFreeSlot(uid, role) {
   const dk = dayKey(), hk = hourKey();
+  const owner = role === 'owner';
   const uk = 'rate/app/' + dk + '/' + String(uid).replace(/[^A-Za-z0-9_-]/g, '') + '.json';
   const gk = 'rate/app/' + dk + '/_all.json';
   const [u, g] = await Promise.all([blobJson(uk), blobJson(gk)]);
   const me = u && u.day === dk ? u : { day: dk, n: 0, hk, hn: 0 };
   if (me.hk !== hk) { me.hk = hk; me.hn = 0; }
   const all = g && g.day === dk ? g : { day: dk, n: 0 };
-  if (me.hn >= FREE.hour) return { ok: false, msg: 'وصلت لحد الرسايل في الساعة (' + FREE.hour + ' رسائل كل ساعة). استنى شوية وجرّب تاني.' };
-  if (me.n >= FREE.day) return { ok: false, msg: 'وصلت لحدك اليومي في النسخة المجانية (' + FREE.day + ' رسالة في اليوم). الرسايل هتشتغل تاني بعد نص الليل.' };
-  if (all.n >= FREE.all) return { ok: false, msg: 'النسخة المجانية وصلت لحدها النهاردة. جرّب تاني بكرة.' };
+  const cap = owner ? FREE.ownerDay : FREE.userDay;
+  if (!owner && me.hn >= FREE.userHour) {
+    return { ok: false, msg: 'استخدمت ' + FREE.userHour + ' رسالة في الساعة الأخيرة. استنى شوية صغيرة وجرّب تاني.' };
+  }
+  if (me.n >= cap) {
+    return {
+      ok: false, spent: true,
+      msg: owner
+        ? 'خلصت حصة النهاردة المجانية (' + FREE.ownerDay + ' رسالة). الحصة بترجع لوحدها بعد نص الليل بتوقيت القاهرة، ومش محتاج تعمل حاجة.'
+        : 'وصلت لحدك اليومي في النسخة المجانية (' + FREE.userDay + ' رسالة في اليوم). هيرجع يشتغل بعد نص الليل بتوقيت القاهرة.',
+    };
+  }
+  if (all.n >= FREE.all) {
+    return { ok: false, spent: true, msg: 'النسخة المجانية وصلت لحدها النهاردة على مستوى التطبيق كله. الرسايل هتشتغل تاني بعد نص الليل بتوقيت القاهرة.' };
+  }
   me.n++; me.hn++; all.n++;
   await Promise.all([blobPutJson(uk, me), blobPutJson(gk, all)]);
-  return { ok: true };
+  return { ok: true, left: cap - me.n };
 }
 async function blobJson(k) {
   try {
@@ -77,8 +95,14 @@ async function blobJson(k) {
     return JSON.parse(await new Response(r.stream).text());
   } catch { return null; }
 }
+// His own accounts, by uid as well as by address: the email-code route mints an opaque address,
+// and a stale copy of the secret that made it would quietly turn the owner into a guest.
+const OWNER_UIDS = new Set(['xZZqLBGE7wZs6L1tEl7I284wNmW2']);
+
 async function callerRole(p) {
   if (!p || !p.sub) return '';
+  const uid = String(p.sub);
+  if (OWNER_UIDS.has(uid) || (process.env.APP_OWNER_UID && uid === process.env.APP_OWNER_UID)) return 'owner';
   const mail = String(p.email || '').toLowerCase();
   const phone = String(p.phone_number || p.phone || '').replace(/\D/g, '');
   if (mail === OWNER_MAIL || phone === OWNER_PHONE) return 'owner';
@@ -102,6 +126,37 @@ async function callerRole(p) {
   }
   // Everyone else who signed in with an email may use the app, inside the free caps below.
   return 'user';
+}
+
+// A second provider with its own real free allowance, on the account that already makes the
+// pictures: Cloudflare Workers AI. It is only reached when every Gemini model refuses, so a spent
+// Gemini quota becomes a slower answer instead of a refusal. No second account anywhere.
+const CF_TEXT_MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'];
+async function cfAnswer(sysText, contents) {
+  const acct = process.env.CF_ACCOUNT_ID, tok = process.env.CF_API_TOKEN;
+  if (!acct || !tok) return '';
+  // Cloudflare's text models take words only, so audio and images stay with Gemini.
+  if (contents.some((c) => (c.parts || []).some((p) => p.inline_data))) return '';
+  const messages = [{ role: 'system', content: sysText }];
+  for (const c of contents.slice(-12)) {
+    const text = (c.parts || []).map((p) => p.text || '').join(' ').trim();
+    if (text) messages.push({ role: c.role === 'user' ? 'user' : 'assistant', content: text.slice(0, 4000) });
+  }
+  for (const model of CF_TEXT_MODELS) {
+    try {
+      const r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + acct + '/ai/run/' + model, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok },
+        body: JSON.stringify({ messages, max_tokens: 800, temperature: 0.6 }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!r.ok) { console.log('cf text', model, r.status); continue; }
+      const j = await r.json().catch(() => null);
+      const t = j && j.result && (j.result.response || (j.result.choices && j.result.choices[0] && j.result.choices[0].message && j.result.choices[0].message.content));
+      if (t && String(t).trim()) return String(t).trim();
+    } catch (e) { console.log('cf text fail', String((e && e.message) || e).slice(0, 120)); }
+  }
+  return '';
 }
 
 const J = (o, s2) => new Response(JSON.stringify(o), { status: s2 || 200, headers: Object.assign({ 'content-type': 'application/json' }, CORS) });
@@ -254,9 +309,50 @@ export async function POST(request) {
     }
   }
 
-  if (role === 'user') {
-    const slot = await takeFreeSlot(subOf);
-    if (!slot.ok) return J({ error: 'limit', msg: slot.msg }, 429);
+  if (body.action === 'whoami') {
+    const dk = dayKey();
+    const me = (await blobJson('rate/app/' + dk + '/' + String(subOf).replace(/[^A-Za-z0-9_-]/g, '') + '.json')) || {};
+    const mine = me.day === dk ? me : {};
+    return J({
+      ok: true, role,
+      usedDay: mine.n || 0, usedHour: mine.hn || 0,
+      dayCap: role === 'owner' ? FREE.ownerDay : FREE.userDay,
+      hourCap: role === 'owner' ? 0 : FREE.userHour,
+    });
+  }
+
+  // Is each free provider actually reachable from here? One word through each, so a provider
+  // that quietly stopped working is visible instead of silently becoming a refusal.
+  if (body.action === 'providers') {
+    const out = { gemini: {}, cloudflare: {} };
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=' + encodeURIComponent(key), { signal: AbortSignal.timeout(12000) });
+      out.gemini.listStatus = r.status;
+    } catch (e) { out.gemini.listError = String((e && e.message) || e).slice(0, 120); }
+    const acct = process.env.CF_ACCOUNT_ID, ctok = process.env.CF_API_TOKEN;
+    out.cloudflare.hasCreds = !!(acct && ctok);
+    if (acct && ctok) {
+      try {
+        const r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + acct + '/ai/run/' + CF_TEXT_MODELS[0], {
+          method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ctok },
+          body: JSON.stringify({ messages: [{ role: 'user', content: 'قل كلمة واحدة: تمام' }], max_tokens: 24 }),
+          signal: AbortSignal.timeout(20000),
+        });
+        out.cloudflare.status = r.status;
+        const j = await r.json().catch(() => null);
+        const said = j && j.result && (j.result.response || (j.result.choices && j.result.choices[0] && j.result.choices[0].message && j.result.choices[0].message.content));
+        out.cloudflare.said = said ? String(said).slice(0, 80) : null;
+        if (j && Array.isArray(j.errors) && j.errors.length) out.cloudflare.error = String(j.errors[0].message || '').slice(0, 160);
+      } catch (e) { out.cloudflare.error = String((e && e.message) || e).slice(0, 160); }
+    }
+    return J(out);
+  }
+
+  // The owner is counted too, so the day ceiling still protects the free quota; the hourly guard
+  // inside takeFreeSlot simply never fires for him.
+  if (role === 'user' || role === 'owner') {
+    const slot = await takeFreeSlot(subOf, role);
+    if (!slot.ok) return J({ error: 'limit', spent: !!slot.spent, msg: slot.msg }, 429);
   }
   if (role === 'owner') ownerId = process.env.APP_OWNER_ID || '201032240733';
   const enc = new TextEncoder();
@@ -308,6 +404,7 @@ export async function POST(request) {
           done = true;
         }
       }
+      const sysText = SYSTEM + (body.client === 'app' ? APP_LINE : '') + (aud ? VOICE_LINE : '') + (body.lang === 'en' ? EN_LINE : '');
       const order = aud ? ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] : MODELS;
       for (const model of order) {
         if ((bad[model] || 0) > Date.now()) continue;
@@ -317,7 +414,7 @@ export async function POST(request) {
           const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-            body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM + (body.client === 'app' ? APP_LINE : '') + (aud ? VOICE_LINE : '') + (body.lang === 'en' ? EN_LINE : '') }] }, contents }),
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: sysText }] }, contents }),
             signal: ac.signal,
           });
           if (!r.ok || !r.body) {
@@ -350,7 +447,15 @@ export async function POST(request) {
           bad[model] = Date.now() + 120000;
         }
       }
-      if (!done) send({ error: true, msg: 'المساعد مش بيرد دلوقتي. جرّب تاني بعد شوية.' });
+      if (!done) {
+        // Every Gemini model refused (a spent free quota, or an outage). Try the other provider
+        // before saying anything about quotas.
+        const alt = await cfAnswer(sysText, contents);
+        if (alt) { lastAnswer = alt; send({ t: alt }); send({ done: true, model: 'cloudflare', ms: Date.now() - started }); done = true; }
+      }
+      if (!done) send({ error: true, msg: aud
+        ? 'الوضع الصوتي محتاج موديل جوجل، وحصته المجانية خلصت دلوقتي. اكتب رسالتك هنا وأنا هرد عليك عادي.'
+        : 'حصة الموديل المجانية خلصت دلوقتي والبديل مش راضي يرد. جرّب تاني بعد شوية صغيرة.' });
       else if (ownerId && !wantsWeb) {
         // one conversation across surfaces: what was said here is in the bot's memory too
         try {
