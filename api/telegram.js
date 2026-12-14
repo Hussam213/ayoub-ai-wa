@@ -307,6 +307,22 @@ export async function POST(request) {
         await stat(); return new Response('ok', { status: 200 });
       }
     } catch (e) { console.error('tg vault', String(e.message || e).slice(0, 200)); }
+    // Binding a chat to an already signed-in app account (not a sign-in).
+    const bd = /^\/start(?:@\w+)?\s+bind_([a-f0-9]{32})\s*$/i.exec(raw0);
+    if (bd && !grp) {
+      try {
+        const { bindChat } = await import('./appbind.js');
+        const r = await bindChat(bd[1], chat.id);
+        const msg = r.ok
+          ? 'اتربط الحساب ✅\nمن دلوقتي اللي تكتبه هنا هيبان في نفس المحادثة جوه التطبيق، وردود التطبيق هتوصلك هنا.'
+          : r.why === 'taken' || r.why === 'chat-used'
+            ? 'الشات ده مربوط بحساب تاني. افصل الربط من التطبيق الأول.'
+            : 'اللينك ده مش صالح أو انتهى. اطلب واحد جديد من التطبيق.';
+        await send(chat, msg, replyTo);
+      } catch (e) { console.error('tg appbind', String(e.message || e).slice(0, 150)); }
+      return new Response('ok', { status: 200 });
+    }
+
     // Deep-link sign-in: the app asked for a one-time token, the person tapped Start here,
     // and this chat is now the only chat that can receive that sign-in's code.
     const lk = /^\/start(?:@\w+)?\s+link_([a-f0-9]{32})\s*$/i.exec(raw0);
