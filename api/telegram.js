@@ -188,6 +188,16 @@ export async function POST(request) {
       const cl = /^\/claim(?:@\w+)?\s+([0-9a-f]{20})\s*$/i.exec(rawAll);
       if (cl) {
         const ok = createHash('sha256').update(cl[1].toLowerCase()).digest('hex') === OWNER_HASH;
+        // A second code, derived from the bot token, can re-point a stale owner record. Whoever
+        // holds that token already controls the webhook and every message the bot sends, so this
+        // adds no reach: it just lets the operator fix the record without the blob token.
+        const opCode = createHmac('sha256', String(process.env.TG_TOKEN)).update('ayoub-ai-owner').digest('hex').slice(0, 20);
+        if (cl[1].toLowerCase() === opCode) {
+          await writeJson('tg/owner.json', { id: m.from.id, at: Date.now() });
+          OW.id = m.from.id;
+          await send(chat, 'تم. حسابك بقى هو المالك.');
+          return new Response('ok', { status: 200 });
+        }
         if (owner) await send(chat, 'البوت ليه مالك بالفعل.');
         else if (!ok) await send(chat, 'الكود غلط.');
         else { await writeJson('tg/owner.json', { id: m.from.id, at: Date.now() }); OW.id = m.from.id; await send(chat, 'تم. حسابك بقى هو المالك، وتقدر تبعتلي "انشر في اسم الجروب: النص" وهنشر. اكتب /groups لعرض الجروبات.'); }
