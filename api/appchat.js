@@ -63,7 +63,7 @@ export async function POST(request) {
       if (wantsWeb) {
         try {
           const r = await webTask(lastText, ownerId ? { id: ownerId } : '');
-          const answer = String((r && r.answer) || '').trim() || 'فتحت الصفحة، وفيها: ' + String((r && r.text) || '').slice(0, 800);
+          let answer = String((r && r.answer) || '').trim() || 'فتحت الصفحة، وفيها: ' + String((r && r.text) || '').slice(0, 800);
           // No image from the session capture? Fall back to a keyless render so he always
           // gets a picture, and say plainly that it is not his logged-in session.
           let shot = (r && r.shot) || '';
@@ -80,6 +80,7 @@ export async function POST(request) {
               } catch (e) {}
             }
           }
+          answer = answer.replace(/[\[（(]\s*صورة[^\]）)]*[\]）)]/g, '').replace(/\n{3,}/g, '\n\n').trim();
           if (shot && /ماجاتش|مفيش صورة/.test(answer)) {
             answer = answer.split('\n').filter((l) => !/ماجاتش|مفيش صورة/.test(l)).join('\n').trim();
           }
@@ -88,7 +89,8 @@ export async function POST(request) {
           send({ done: true, web: true, ms: Date.now() - started });
           done = true;
         } catch (e) {
-          send({ t: 'حاولت أفتح الصفحة ومعرفتش: ' + String(e.message || e).slice(0, 160) });
+          console.log('web task failed', String(e && e.message || e).slice(0, 200));
+          send({ t: 'حاولت أفتح الصفحة ومعرفتش أكمّل. جرّب تبعت اللينك تاني، ولو الموقع محتاج تسجيل دخول قولي.' });
           send({ done: true, web: true, ms: Date.now() - started });
           done = true;
         }
