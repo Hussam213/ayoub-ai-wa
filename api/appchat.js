@@ -153,7 +153,10 @@ export async function POST(request) {
     try {
       const tr = await fetch('https://generativelanguage.googleapis.com/v1alpha/auth_tokens?key=' + encodeURIComponent(key), {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ uses: 1, expireTime: new Date(Date.now() + 30 * 60 * 1000).toISOString(), newSessionExpireTime: new Date(Date.now() + 2 * 60 * 1000).toISOString() }),
+        body: JSON.stringify(Object.assign(
+          { uses: 1, expireTime: new Date(Date.now() + 30 * 60 * 1000).toISOString(), newSessionExpireTime: new Date(Date.now() + 2 * 60 * 1000).toISOString() },
+          body.constrain ? { liveConnectConstraints: { model: 'models/' + model } } : {}
+        )),
         signal: AbortSignal.timeout(12000),
       });
       const tj = await tr.json().catch(() => null);
