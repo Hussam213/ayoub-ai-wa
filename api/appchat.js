@@ -64,8 +64,24 @@ export async function POST(request) {
         try {
           const r = await webTask(lastText, ownerId ? { id: ownerId } : '');
           const answer = String((r && r.answer) || '').trim() || 'فتحت الصفحة، وفيها: ' + String((r && r.text) || '').slice(0, 800);
-          send({ t: answer });
-          if (r && r.shot) send({ shot: r.shot });
+          // No image from the session capture? Fall back to a keyless render so he always
+          // gets a picture, and say plainly that it is not his logged-in session.
+          let shot = (r && r.shot) || '';
+          let note = '';
+          if (!shot) {
+            const m = /https?:\/\/[^\s"'<>]+/i.exec(lastText);
+            if (m) {
+              try {
+                const ir = await fetch('https://image.thum.io/get/width/1200/crop/1600/' + m[0], { signal: AbortSignal.timeout(25000) });
+                if (ir.ok) {
+                  const buf = Buffer.from(await ir.arrayBuffer());
+                  if (buf.length > 2000) { shot = buf.toString('base64'); note = '\n\n(الصورة دي من غير تسجيل دخولك، مش من جلستك.)'; }
+                }
+              } catch (e) {}
+            }
+          }
+          send({ t: answer + note });
+          if (shot) send({ shot });
           send({ done: true, web: true, ms: Date.now() - started });
           done = true;
         } catch (e) {
