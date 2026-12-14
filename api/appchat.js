@@ -39,6 +39,14 @@ const APP_LINE = '\n\nأنت شغال جوه تطبيق Aybo على الأندر
 
 // Only the owner, and accounts he has actually connected with, may spend the assistant.
 // The client gate is not trusted: this runs before any model call.
+// His own accounts: the address he signs in with, the older one, the phone, and the uid behind
+// the email-code route. Any one of them is enough, so a sign-in from a new device still lands on
+// the owner and never on a guest.
+const OWNER_MAILS = new Set([
+  'ayophussam@gmail.com',
+  'ayophussam21@gmail.com',
+  ...(process.env.APP_OWNER_MAIL ? [String(process.env.APP_OWNER_MAIL).toLowerCase()] : []),
+]);
 const OWNER_MAIL = 'ayophussam21@gmail.com';
 const OWNER_PHONE = '201032240733';
 const pairKey = (a, b) => [a, b].sort().join('_');
@@ -51,7 +59,11 @@ const pairKey = (a, b) => [a, b].sort().join('_');
 // not the provider's: he hit it while testing his own app. Now the hourly guard belongs to
 // guests only. What protects the free quota for everybody is the day, and when a day is spent
 // the reply says exactly that instead of asking him to wait a while.
-const FREE = { userHour: 25, userDay: 60, ownerDay: 250, all: 500 };
+// Guest ceilings protect the free key. The owner has none of our ceilings at all: no hour and no
+// day. What stops him is only the providers' own free quota, and the provider chain carries him
+// past one provider running out. He hears about a limit only when every provider is spent, and
+// then the words say that, with no number in them.
+const FREE = { userHour: 25, userDay: 60, all: 500 };
 const cairo = (ms) => new Date(ms + 2 * 3600 * 1000).toISOString();
 const dayKey = () => cairo(Date.now()).slice(0, 10);
 const hourKey = () => cairo(Date.now()).slice(0, 13);
@@ -75,24 +87,24 @@ async function takeFreeSlot(uid, role) {
   const me = u && u.day === dk ? u : { day: dk, n: 0, hk, hn: 0 };
   if (me.hk !== hk) { me.hk = hk; me.hn = 0; }
   const all = g && g.day === dk ? g : { day: dk, n: 0 };
-  const cap = owner ? FREE.ownerDay : FREE.userDay;
-  if (!owner && me.hn >= FREE.userHour) {
+  if (owner) {
+    // Counted for the allowance row in settings, never blocked by us.
+    me.n++; me.hn++; all.n++;
+    await Promise.all([blobPutJson(uk, me), blobPutJson(gk, all)]);
+    return { ok: true, unlimited: true };
+  }
+  if (me.hn >= FREE.userHour) {
     return { ok: false, msg: 'استخدمت ' + FREE.userHour + ' رسالة في الساعة الأخيرة. استنى شوية صغيرة وجرّب تاني.' };
   }
-  if (me.n >= cap) {
-    return {
-      ok: false, spent: true,
-      msg: owner
-        ? 'خلصت حصة النهاردة المجانية (' + FREE.ownerDay + ' رسالة). الحصة بترجع لوحدها بعد نص الليل بتوقيت القاهرة، ومش محتاج تعمل حاجة.'
-        : 'وصلت لحدك اليومي في النسخة المجانية (' + FREE.userDay + ' رسالة في اليوم). هيرجع يشتغل بعد نص الليل بتوقيت القاهرة.',
-    };
+  if (me.n >= FREE.userDay) {
+    return { ok: false, spent: true, msg: 'وصلت لحدك اليومي في النسخة المجانية (' + FREE.userDay + ' رسالة في اليوم). هيرجع يشتغل بعد نص الليل بتوقيت القاهرة.' };
   }
   if (all.n >= FREE.all) {
     return { ok: false, spent: true, msg: 'النسخة المجانية وصلت لحدها النهاردة على مستوى التطبيق كله. الرسايل هتشتغل تاني بعد نص الليل بتوقيت القاهرة.' };
   }
   me.n++; me.hn++; all.n++;
   await Promise.all([blobPutJson(uk, me), blobPutJson(gk, all)]);
-  return { ok: true, left: cap - me.n };
+  return { ok: true, left: FREE.userDay - me.n };
 }
 async function blobJson(k) {
   try {
@@ -111,12 +123,16 @@ async function callerRole(p) {
   if (OWNER_UIDS.has(uid) || (process.env.APP_OWNER_UID && uid === process.env.APP_OWNER_UID)) return 'owner';
   const mail = String(p.email || '').toLowerCase();
   const phone = String(p.phone_number || p.phone || '').replace(/\D/g, '');
-  if (mail === OWNER_MAIL || phone === OWNER_PHONE) return 'owner';
+  if (OWNER_MAILS.has(mail) || phone === OWNER_PHONE) return 'owner';
   // He can also arrive through the email-code route, which mints an opaque account for his
   // address. Recognise that account as him, or he would be locked out of his own assistant.
   try {
     const { acctEmailFor } = await import('./emailcode.js');
-    if (mail && mail === acctEmailFor(OWNER_MAIL)) return 'owner';
+    if (mail) {
+      for (const m of OWNER_MAILS) {
+        try { if (mail === acctEmailFor(m)) return 'owner'; } catch (e) {}
+      }
+    }
   } catch (e) {}
   // Anonymous sign-in is gone from the app, so a token with no address gets nothing.
   if (!mail || !/@/.test(mail)) return '';
@@ -339,8 +355,9 @@ export async function POST(request) {
     return J({
       ok: true, role,
       usedDay: mine.n || 0, usedHour: mine.hn || 0,
-      dayCap: role === 'owner' ? FREE.ownerDay : FREE.userDay,
+      dayCap: role === 'owner' ? 0 : FREE.userDay,
       hourCap: role === 'owner' ? 0 : FREE.userHour,
+      unlimited: role === 'owner',
       who: maskedEmail(payload),
     });
   }
@@ -375,8 +392,9 @@ export async function POST(request) {
   // The owner is counted too, so the day ceiling still protects the free quota; the hourly guard
   // inside takeFreeSlot simply never fires for him.
   if (role === 'user' || role === 'owner') {
+    // The owner is counted for the settings row, and the counters never stop him.
     const slot = await takeFreeSlot(subOf, role);
-    if (!slot.ok) return J({ error: 'limit', spent: !!slot.spent, msg: slot.msg }, 429);
+    if (!slot.ok && role !== 'owner') return J({ error: 'limit', spent: !!slot.spent, msg: slot.msg }, 429);
   }
   if (role === 'owner') ownerId = process.env.APP_OWNER_ID || '201032240733';
   const enc = new TextEncoder();
@@ -478,8 +496,8 @@ export async function POST(request) {
         if (alt) { lastAnswer = alt; send({ t: alt }); send({ done: true, model: 'cloudflare', ms: Date.now() - started }); done = true; }
       }
       if (!done) send({ error: true, msg: aud
-        ? 'الوضع الصوتي محتاج موديل جوجل، وحصته المجانية خلصت دلوقتي. اكتب رسالتك هنا وأنا هرد عليك عادي.'
-        : 'حصة الموديل المجانية خلصت دلوقتي والبديل مش راضي يرد. جرّب تاني بعد شوية صغيرة.' });
+        ? 'الصوت محتاج موديل مش شغال دلوقتي، ومفيش بديل بياخد صوت. اكتب رسالتك هنا وأنا هرد عليك عادي.'
+        : 'خلصت الحصة المجانية عندي دلوقتي — كل المزوّدين اللي بشتغل عليهم. مش هقدر أرد لحد ما ترجع لوحدها بعد شوية. مش محتاج تعمل حاجة.' });
       else if (ownerId && !wantsWeb) {
         // one conversation across surfaces: what was said here is in the bot's memory too
         try {
