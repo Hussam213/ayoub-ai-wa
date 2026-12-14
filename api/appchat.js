@@ -21,8 +21,9 @@ const ATTEMPT_MS = 9000;
 // What the app can really do about sending to a person. The model used to answer that it cannot
 // send anything, which was true of the model and false of the app around it.
 // Voice mode: he spoke, so the answer is written to be heard, not read.
-const VOICE_LINE = '\n\nالمستخدم كلّمك بصوته في وضع الكلام. رد بالعربي المصري في جملة أو جملتين قصار،' +
-  ' بأسلوب كلام مش كتابة، وبدون قوايم ولا رموز ولا مارك داون، عشان الرد بيتقري عليه بصوت عالي.';
+const VOICE_LINE = '\n\nالمستخدم كلّمك بصوته في وضع الكلام. رد بالمصري العادي (مش فصحى) في جملة أو جملتين قصار،' +
+  ' بأسلوب كلام مش كتابة، وبدون قوايم ولا رموز ولا مارك داون، عشان الرد بيتقري عليه بصوت عالي.' +
+  ' لو الصوت مش واضح قول إنك ما سمعتش كويس بدل ما تخمّن.';
 const APP_LINE = '\n\nأنت شغال جوه تطبيق AYOUB Ai على الأندرويد. لو المستخدم طلب تبعت رسالة لحد (باسم أو برقم):' +
   ' متقولش إنك مش قادر. قول إنك هتجهز الرسالة وتفتح واتساب أو تطبيق الرسايل وهي متعبية، وهو يدوس إرسال.' +
   ' التطبيق بيعمل ده فعلاً لما الرسالة تبدأ بفعل زي «ابعت» أو «كلم» ومعاها اسم أو رقم.';
@@ -268,7 +269,8 @@ export async function POST(request) {
           done = true;
         }
       }
-      for (const model of MODELS) {
+      const order = aud ? ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] : MODELS;
+      for (const model of order) {
         if ((bad[model] || 0) > Date.now()) continue;
         const ac = new AbortController();
         const timer = setTimeout(() => ac.abort(), ATTEMPT_MS);
