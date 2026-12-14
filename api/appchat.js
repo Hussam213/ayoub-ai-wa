@@ -181,6 +181,20 @@ export async function POST(request) {
         req.end();
       } catch (e) { done({ error: String((e && e.message) || e).slice(0, 200) }); }
     });
+    // Can this key mint an ephemeral token, so the phone can open the live socket itself
+    // without ever holding the key?
+    try {
+      const tr = await fetch('https://generativelanguage.googleapis.com/v1alpha/auth_tokens?key=' + encodeURIComponent(key), {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ uses: 1, expireTime: new Date(Date.now() + 30 * 60 * 1000).toISOString(), newSessionExpireTime: new Date(Date.now() + 2 * 60 * 1000).toISOString() }),
+        signal: AbortSignal.timeout(12000),
+      });
+      out.tokenStatus = tr.status;
+      const tj = await tr.json().catch(() => null);
+      out.tokenOk = !!(tj && tj.name);
+      if (tj && tj.name) out.tokenName = String(tj.name).slice(0, 60);
+      if (tj && tj.error) out.tokenError = String(tj.error.message || '').slice(0, 240);
+    } catch (e) { out.tokenError = String((e && e.message) || e).slice(0, 240); }
     return J(out);
   }
 
