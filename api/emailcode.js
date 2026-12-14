@@ -42,13 +42,15 @@ async function wr(key, obj) {
 }
 
 async function sendCode(to, code) {
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+  const user = String(process.env.SMTP_USER || '').trim();
+  // Google shows an app password as four groups of four; SMTP wants it without the spaces.
+  const pass = String(process.env.SMTP_PASS || '').replace(/\s+/g, '');
   if (!user || !pass) return { ok: false, why: 'no-smtp' };
   try {
     const mod = await import('nodemailer');
     const nodemailer = mod.default || mod;
-    const tx = nodemailer.createTransport({ host: process.env.SMTP_HOST || 'smtp.gmail.com', port: Number(process.env.SMTP_PORT || 465), secure: true, auth: { user, pass } });
+    const port = Number(process.env.SMTP_PORT || 465);
+    const tx = nodemailer.createTransport({ host: process.env.SMTP_HOST || 'smtp.gmail.com', port, secure: port === 465, auth: { user, pass } });
     await tx.sendMail({
       from: '"AYOUB Ai" <' + user + '>',
       to,
