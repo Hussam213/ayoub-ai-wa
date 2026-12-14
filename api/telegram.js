@@ -34,7 +34,7 @@ const TG_COMMANDS = [
 // sha256 of the one-time owner claim code (the code itself is not stored anywhere in the repo)
 const OWNER_HASH = '1fb6efc1e26fcbc633a3b4f1a1a198904f897b97c4c4bfe46c8cfac623b537fe';
 
-const TG_NOTE = '\n\nتنسيق الرد: الرد هيتبعت على تيليجرام كنص عادي، فاستخدم "- " للقوائم ومن غير ** أو # أو جداول أو علامات backtick. الفقرات قصيرة وواضحة.';
+const TG_NOTE = '\n\nماتقولش أبدًا إنك بعتّ صورة أو سكرين شوت أو إنك صوّرت الشاشة؛ الصور بتتبعت من مسار المتصفح بس. لو المستخدم طلب سكرين شوت ومفيش صورة مرفقة، قول له يبعتلك لينك الصفحة أو يكتب "افتح <اللينك> وابعت سكرين".\n\nتنسيق الرد: الرد هيتبعت على تيليجرام كنص عادي، فاستخدم "- " للقوائم ومن غير ** أو # أو جداول أو علامات backtick. الفقرات قصيرة وواضحة.';
 const seen = globalThis.__tgseen || (globalThis.__tgseen = new Set());
 const RESET_RX = /^\s*(\/reset|\/forget|امسح ذاكرتي|مسح الذاكرة|امسح الذاكرة|forget me|reset memory)\s*$/i;
 
@@ -371,47 +371,82 @@ export async function POST(request) {
           await compact(mem); await saveMem(key, mem);
           await stat(); return new Response('ok', { status: 200 });
         } catch (e) { console.error('tg edit failed', String(e.message || e).slice(0, 200)); }
-        const runWeb = async (wq2, opts) => {
-          call('sendChatAction', { chat_id: chat, action: 'typing' });
-          const w = await webTask(wq2, opts);
-          if (!w || !w.answer) return false;
-          // One link per message: the connect link is only added when the answer has none.
-          let msg = w.answer;
-          if (isOwner && !/https?:\/\//i.test(msg)) msg += await gateTail(w, '201032240733');
-          await send(chat, toTg(msg), replyTo);
-          // One screenshot of the page it ended on, next to the text answer. A failed
-          // upload must never cost him the answer, so this never throws.
-          if (w.shot) {
-            try { await tgSendPhoto(process.env.TG_TOKEN, chat, w.shot, '📸 آخر صفحة وصلتلها', replyTo); }
-            catch (e) { console.error('tg shot', String(e.message || e).slice(0, 120)); }
-          }
-          h.push({ role: 'user', text: wq2 });
-          h.push({ role: 'model', text: w.note || w.answer.slice(0, 400) });
-          await compact(mem); await saveMem(key, mem);
-          await stat();
-          return true;
-        };
-        // "ابعت سكرين شوت" always belongs to the browser task, link or not.
-        const shotAsk = /(سكرين|سكرين\s*شوت|screenshot|صورة\s*من\s*الصفحة|صور(?:ة)?\s*الصفحة|وريني\s*شكل)/i.test(String(text || ''));
-        const wq = webIntent(ft) || (shotAsk && /https?:\/\//i.test(ft) ? ft : null);
-        if (wq) {
-          try {
-            if (await runWeb(wq, isOwner ? { id: '201032240733' } : null)) return new Response('ok', { status: 200 });
-          } catch (e) { console.error('tg web failed', String(e.message || e).slice(0, 200)); }
-        } else if (isOwner && text && text.length < 200 &&
-          (shotAsk || /(الموقع|الصفحة|الصفحه|المنصة|المنصه|السايت)/.test(text)) &&
-          /(ابعت|هات|وريني|افتح|اقرأ|اقرا|شوف|صوّر|صور|سكرين|QR|كيو\s*ار|دخل|سجّل|سجل)/i.test(text)) {
-          // "ابعت الQR اللي على الموقع" with no link: go to the site he already saved.
-          try {
-            const v = await vaultList('201032240733');
-            const sites = (v && v.sites) || [];
-            if (sites.length) {
-              const last = recentLink('201032240733');
-              const site = sites.length === 1 ? sites[0] : (last && sites.indexOf(last.site) >= 0 ? last.site : sites[0]);
-              if (await runWeb(text, { id: '201032240733', url: 'https://' + site + '/' })) return new Response('ok', { status: 200 });
-            }
-          } catch (e) { console.error('tg web site failed', String(e.message || e).slice(0, 200)); }
+      }
+      // Web tasks belong to the whole message, not to the photo-edit branch above. This
+      // block used to sit inside it, so a plain text message never reached the browser and
+      // no screenshot was ever captured for it.
+      const runWeb = async (wq2, opts) => {
+        const o = opts || {};
+        call('sendChatAction', { chat_id: chat, action: 'typing' });
+        const w = await webTask(wq2, o.id ? { id: o.id, url: o.url || '' } : null);
+        if (!w || !w.answer) return false;
+        // One link per message: the connect link is only added when the answer has none.
+        let msg = w.answer;
+        if (isOwner && !/https?:\/\//i.test(msg)) msg += await gateTail(w, '201032240733');
+        // He asked for a screenshot and none came back: say it, so the reply can never read
+        // as if an image is on its way.
+        if (o.shotAsk && !w.shot) msg += '\n\n(السكرين شوت مش جت المرة دي. جرّب تاني، أو ابعتلي لينك الصفحة اللي عايزها.)';
+        await send(chat, toTg(msg), replyTo);
+        // One screenshot of the page it ended on, next to the text answer. A failed upload
+        // must never cost him the answer, so this never throws.
+        if (w.shot) {
+          try { await tgSendPhoto(process.env.TG_TOKEN, chat, w.shot, '📸 آخر صفحة وصلتلها', replyTo); }
+          catch (e) { console.error('tg shot', String(e.message || e).slice(0, 120)); }
         }
+        if (w.url) mem.w = String(w.url).slice(0, 300);
+        h.push({ role: 'user', text: wq2 });
+        h.push({ role: 'model', text: w.note || w.answer.slice(0, 400) });
+        await compact(mem); await saveMem(key, mem);
+        await stat();
+        return true;
+      };
+      // "ابعت سكرين شوت" always belongs to the browser task, link or not.
+      const wt = String(text || '');
+      const shotAsk = /(سكرين|سكرين\s*شوت|screenshot|صورة\s*من\s*الصفحة|صور(?:ة)?\s*الصفحة|وريني\s*شكل)/i.test(wt);
+      const wq = webIntent(wt) || (shotAsk && /https?:\/\//i.test(wt) ? wt : null);
+      if (wq) {
+        try {
+          if (await runWeb(wq, { id: isOwner ? '201032240733' : '', shotAsk })) return new Response('ok', { status: 200 });
+        } catch (e) { console.error('tg web failed', String(e.message || e).slice(0, 200)); }
+      } else if (shotAsk && wt.length < 300) {
+        // A screenshot with no link: the owner gets the page we opened last in this chat, or
+        // the site he saved; anyone else is asked for the link. Never let the text model
+        // answer this one, because it has no image to send.
+        let target = '';
+        if (isOwner) {
+          target = String(mem.w || '');
+          if (!target) {
+            try {
+              const v = await vaultList('201032240733');
+              const sites = (v && v.sites) || [];
+              if (sites.length) {
+                const last = recentLink('201032240733');
+                const site = sites.length === 1 ? sites[0] : (last && sites.indexOf(last.site) >= 0 ? last.site : sites[0]);
+                target = 'https://' + site + '/';
+              }
+            } catch (e) { console.error('tg web site failed', String(e.message || e).slice(0, 200)); }
+          }
+        }
+        if (target) {
+          try {
+            if (await runWeb(wt, { id: isOwner ? '201032240733' : '', url: target, shotAsk: true })) return new Response('ok', { status: 200 });
+          } catch (e) { console.error('tg web shot failed', String(e.message || e).slice(0, 200)); }
+        }
+        await send(chat, 'محتاج صفحة أصوّرها: ابعتيلي لينك الصفحة وأنا أفتحها وأبعتلك السكرين شوت منها.', replyTo);
+        await stat(); return new Response('ok', { status: 200 });
+      } else if (isOwner && text && text.length < 200 &&
+        /(الموقع|الصفحة|الصفحه|المنصة|المنصه|السايت)/.test(text) &&
+        /(ابعت|هات|وريني|افتح|اقرأ|اقرا|شوف|صوّر|صور|QR|كيو\s*ار|دخل|سجّل|سجل)/i.test(text)) {
+        // "ابعت الQR اللي على الموقع" with no link: go to the site he already saved.
+        try {
+          const v = await vaultList('201032240733');
+          const sites = (v && v.sites) || [];
+          if (sites.length) {
+            const last = recentLink('201032240733');
+            const site = sites.length === 1 ? sites[0] : (last && sites.indexOf(last.site) >= 0 ? last.site : sites[0]);
+            if (await runWeb(text, { id: '201032240733', url: 'https://' + site + '/' })) return new Response('ok', { status: 200 });
+          }
+        } catch (e) { console.error('tg web site failed', String(e.message || e).slice(0, 200)); }
       }
       let img = null, userText = text || 'اشرحلي الصورة دي وقولي إيه اللي فيها.';
       if (grp && rp && (rp.text || rp.caption) && !m.photo) userText += '\n[رسالة مردود عليها: ' + String(rp.text || rp.caption).slice(0, 1500) + ']';

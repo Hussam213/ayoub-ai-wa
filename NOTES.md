@@ -115,3 +115,29 @@ visible password box actually exists (`hasPassword`) and that is the signal.
 
 - A Google-only site still cannot be driven: no stored password opens it, and a screenshot
   of a logged-in page is not possible from an anonymous browser.
+
+## Dec 14, 13:40 - the screenshot that was never taken (real cause)
+
+He asked "ابعت السكرين اللي اخدتها" and the bot answered "دي السكرين شوت" with no image. The
+reply was not a failed upload: **no screenshot had ever been captured**, because the whole web
+block in `api/telegram.js` sat inside `if (photoMsg && m.photo && editIntent(text))` - the
+photo-edit branch. For a plain text message `photoMsg` is null, so `webIntent`, `webTask` and
+`tgSendPhoto` were unreachable. It has been that way since the feature landed (b52a754); no
+Telegram text message ever ran a browser. The reply looked right because `lib/brain.js` gives
+Gemini `url_context` when the message has a link, so the model read the page itself and then
+claimed a screenshot it never sent.
+
+What changed:
+- The web block is out of the photo-edit branch, at message level, so text messages reach it.
+- `mem.w` remembers the last page a chat opened. "ابعت السكرين اللي اخدتها" with no link reopens
+  that page (or the site saved in the vault) and screenshots it; a stranger is asked for the link
+  instead of getting a made-up answer.
+- If a screenshot was asked for and `w.shot` is empty, the reply appends "(السكرين شوت مش جت المرة
+  دي...)". `TG_NOTE` now forbids claiming a sent image.
+- `lib/web.js`: a caller-supplied page wins over the model's guess when the message has no link,
+  the planned steps are dropped for it, and `webTask` returns the final `url`.
+- `lib/brain.js`: `loadMem` keeps the new `w` key (it used to rebuild the object and drop it).
+
+Verified with a harness that POSTs a real update to `POST` with `fetch` stubbed (owner id, worker
+/run returning a JPEG): before the patch the call list was three Gemini calls and no browser and
+no sendPhoto; after it, worker `/run` + `sendPhoto`, for both the first message and the follow-up.
