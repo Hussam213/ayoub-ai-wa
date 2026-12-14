@@ -16,7 +16,7 @@ export async function OPTIONS() { return new Response(null, { status: 204, heade
 
 const TTL_MS = 10 * 60 * 1000;
 const MAX_TRIES = 5;
-const MAX_PER_HOUR = 6;
+const MAX_PER_HOUR = 10;
 const SECRET = () => process.env.APP_AUTH_SECRET || process.env.TG_TOKEN || 'ayoub-ai-local';
 
 const normEmail = (e) => String(e || '').trim().toLowerCase();
@@ -81,7 +81,10 @@ export async function POST(request) {
     const prev = await rd(recKey(email));
     const winStart = prev && prev.winStart && now - prev.winStart < 3600e3 ? prev.winStart : now;
     const sent = prev && prev.winStart === winStart ? (prev.sent || 0) : 0;
-    if (sent >= MAX_PER_HOUR) return J({ error: 'too-many', msg: 'طلبت كود كتير على الإيميل ده. جرّب بعد ساعة.' }, 429);
+    if (sent >= MAX_PER_HOUR) {
+      const mins = Math.max(1, Math.ceil((winStart + 3600e3 - now) / 60000));
+      return J({ error: 'too-many', msg: 'طلبت كود كتير على الإيميل ده. استنى ' + mins + ' دقيقة وجرّب تاني، وبص في الـ Spam كمان — أول كام رسالة من مرسل جديد بتروح هناك.' }, 429);
+    }
     const code = String(randomInt(100000, 1000000));
     const rec = { h: codeHash(email, code), exp: now + TTL_MS, tries: 0, winStart, sent: sent + 1 };
     await wr(recKey(email), rec);
