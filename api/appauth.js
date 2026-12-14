@@ -21,6 +21,10 @@ export async function OPTIONS() { return new Response(null, { status: 204, heade
 
 const SECRET = () => process.env.APP_AUTH_SECRET || process.env.TG_TOKEN || 'ayoub-ai-local';
 const OWNER_CHAT = () => process.env.APP_OWNER_TG || '6976413396';
+// Until the bot can deliver a code to any chat that has started it, only the owner's number
+// can sign in. Anything else would send a stranger's code to the owner's Telegram and then
+// hand out a session for a number the caller does not control.
+const OWNER_PHONE = () => process.env.APP_OWNER_PHONE || '+201032240733';
 const TTL_MS = 10 * 60 * 1000;
 const MAX_TRIES = 5;
 
@@ -73,6 +77,9 @@ export async function POST(request) {
   const action = String(body.action || '');
   const phone = norm(body.phone);
   if (!phone) return J({ error: 'phone', msg: 'الرقم مش مفهوم. اكتبه كده: 01012345678 أو +201012345678' }, 400);
+  if (phone !== OWNER_PHONE()) {
+    return J({ error: 'not-owner', msg: 'الدخول بالكود لسه للحساب صاحبه بس. لو ده رقمك وانت مش صاحب الحساب، محتاج البوت يبعتلك الكود الأول — قولي وأنا أظبطها.' }, 403);
+  }
 
   if (action === 'start') {
     const prev = await readRec(phone);
