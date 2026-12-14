@@ -9,6 +9,7 @@ import { get as blobGet, put as blobPut } from '@vercel/blob';
 import { request as httpsRequest } from 'node:https';
 import { randomBytes } from 'node:crypto';
 import { pushAction } from '../lib/apppush.js';
+import { liveContext } from '../lib/live.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -464,7 +465,12 @@ export async function POST(request) {
           done = true;
         }
       }
-      const sysText = SYSTEM + (body.client === 'app' ? APP_LINE : '') + (aud ? VOICE_LINE : '') + (wantsEnglish ? EN_LINE : '');
+      // Anything about "today" is fetched now, from a real source, before the model speaks.
+      let live = { block: '', sources: [] };
+      try {
+        if (!aud) live = await liveContext(lastText, wantsEnglish ? 'en' : 'ar');
+      } catch (e) { console.log('live', String((e && e.message) || e).slice(0, 120)); }
+      const sysText = SYSTEM + (body.client === 'app' ? APP_LINE : '') + (aud ? VOICE_LINE : '') + (wantsEnglish ? EN_LINE : '') + (live.block || '');
       const order = aud ? ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] : MODELS;
       for (const model of order) {
         if ((bad[model] || 0) > Date.now()) continue;
