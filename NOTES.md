@@ -141,3 +141,18 @@ What changed:
 Verified with a harness that POSTs a real update to `POST` with `fetch` stubbed (owner id, worker
 /run returning a JPEG): before the patch the call list was three Gemini calls and no browser and
 no sendPhoto; after it, worker `/run` + `sendPhoto`, for both the first message and the follow-up.
+
+## Dec 14, 21:10 - the owner record can only be written by his own Telegram account
+
+Found while tracing an old owner id: the Telegram owner record (`tg/owner.json`) had been set by a
+one-time claim code and could also be re-pointed by a code derived from the bot token. Both are gone.
+
+- The one-time claim code is removed, with its sha256 (`OWNER_HASH`) and the `createHash` import. A
+  code that has been sent in a chat can be claimed by anyone holding that chat history later, so no
+  shared code may exist at all.
+- The operator override (HMAC of `TG_TOKEN`, added earlier the same day as ee87da0) is removed. Holding
+  the bot token no longer changes the owner record.
+- `OWNER_TG = '6976413396'` is now the only writer: `/claim` in a private chat from that account. It
+  writes whether the record is missing or points at another id, so he can repair a stale record and
+  nobody else can take it over. Every other account is refused and nothing is written. Changing the
+  owner is a code change plus a deploy, on purpose.

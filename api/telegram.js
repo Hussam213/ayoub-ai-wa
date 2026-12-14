@@ -4,7 +4,6 @@ import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, sit
 import { recordUse } from '../lib/stats.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LOGO_B64 } from '../lib/logo.js';
-import { createHash } from 'node:crypto';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, HELP_TEXT } from '../lib/feats.js';
 import { imageIntent, generateImage, qualityRequest, generateQuality, tgSendPhoto, editIntent, editImage } from '../lib/img.js';
 
@@ -31,8 +30,12 @@ const TG_COMMANDS = [
   ['personas', 'شخصيات VIP'], ['invites', 'رابط الدعوة بتاعك'], ['commands', 'قايمة الأوامر'], ['forget', 'امسح ذاكرتي'],
 ];
 
-// sha256 of the one-time owner claim code (the code itself is not stored anywhere in the repo)
-const OWNER_HASH = '1fb6efc1e26fcbc633a3b4f1a1a198904f897b97c4c4bfe46c8cfac623b537fe';
+// The bot's owner is one Telegram account, fixed here. The owner record (tg/owner.json) can only
+// be written by that account, in a private chat, by sending /claim. Nothing else can change it:
+// there is no shared code to leak and no token-derived override. If the record is ever wrong,
+// missing or unreadable, he repairs it himself with /claim and nobody else can take it over.
+// Changing owners is a code change plus a deploy, on purpose.
+const OWNER_TG = '6976413396';
 
 const TG_NOTE = '\n\nماتقولش أبدًا إنك بعتّ صورة أو سكرين شوت أو إنك صوّرت الشاشة؛ الصور بتتبعت من مسار المتصفح بس. لو المستخدم طلب سكرين شوت ومفيش صورة مرفقة، قول له يبعتلك لينك الصفحة أو يكتب "افتح <اللينك> وابعت سكرين".\n\nتنسيق الرد: الرد هيتبعت على تيليجرام كنص عادي، فاستخدم "- " للقوائم ومن غير ** أو # أو جداول أو علامات backtick. الفقرات قصيرة وواضحة.';
 const seen = globalThis.__tgseen || (globalThis.__tgseen = new Set());
@@ -183,24 +186,24 @@ export async function POST(request) {
     // the digits, not the type, or the real owner silently loses every owner-only path.
     const isOwner = !!owner && String(owner) === String(m.from.id);
     const rawAll = m.text || m.caption || '';
-    if (grp && /^\/claim\b/i.test(rawAll)) { await send(chat, 'ابعت /claim وبعده الكود في شات خاص معايا، مش في الجروب.', m.message_id); return new Response('ok', { status: 200 }); }
+    if (grp && /^\/claim\b/i.test(rawAll)) { await send(chat, 'ابعت /claim في شات خاص معايا، مش في الجروب.', m.message_id); return new Response('ok', { status: 200 }); }
     if (!grp) {
-      const cl = /^\/claim(?:@\w+)?\s+([0-9a-f]{20})\s*$/i.exec(rawAll);
+      // /claim from the owner's own Telegram account only. The record is written when it is
+      // missing OR when it points somewhere else, so a stale or wrong record is repaired by him
+      // and cannot be repaired by anyone else. Every other account is refused and nothing is
+      // written, so no code, link or message from a stranger can move ownership.
+      const cl = /^\/claim(?:@\w+)?(?:\s+.*)?$/i.exec(rawAll);
       if (cl) {
-        const ok = createHash('sha256').update(cl[1].toLowerCase()).digest('hex') === OWNER_HASH;
-        // A second code, derived from the bot token, can re-point a stale owner record. Whoever
-        // holds that token already controls the webhook and every message the bot sends, so this
-        // adds no reach: it just lets the operator fix the record without the blob token.
-        const opCode = createHmac('sha256', String(process.env.TG_TOKEN)).update('ayoub-ai-owner').digest('hex').slice(0, 20);
-        if (cl[1].toLowerCase() === opCode) {
-          await writeJson('tg/owner.json', { id: m.from.id, at: Date.now() });
-          OW.id = m.from.id;
-          await send(chat, 'تم. حسابك بقى هو المالك.');
+        if (String(m.from.id) !== OWNER_TG) {
+          await send(chat, 'الأمر ده لصاحب البوت بس.', m.message_id);
           return new Response('ok', { status: 200 });
         }
-        if (owner) await send(chat, 'البوت ليه مالك بالفعل.');
-        else if (!ok) await send(chat, 'الكود غلط.');
-        else { await writeJson('tg/owner.json', { id: m.from.id, at: Date.now() }); OW.id = m.from.id; await send(chat, 'تم. حسابك بقى هو المالك، وتقدر تبعتلي "انشر في اسم الجروب: النص" وهنشر. اكتب /groups لعرض الجروبات.'); }
+        const before = owner ? String(owner) : '';
+        await writeJson('tg/owner.json', { id: m.from.id, at: Date.now() });
+        OW.id = m.from.id;
+        await send(chat, before && before !== String(m.from.id)
+          ? 'تم. سجل المالك كان على حساب تاني، واتظبط على حسابك دلوقتي.'
+          : 'تم. حسابك بقى هو المالك، وتقدر تبعتلي "انشر في اسم الجروب: النص" وهنشر. اكتب /groups لعرض الجروبات.', m.message_id);
         return new Response('ok', { status: 200 });
       }
     }
