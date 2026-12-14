@@ -126,6 +126,38 @@ export async function POST(request) {
     role = await callerRole(p);
   } catch (e) { role = ''; }
   if (!role) return J({ error: 'forbidden', msg: 'الحساب ده مش مسموح له يستخدم المساعد.' }, 403);
+
+  // Thread titles: the app used to ask Gemini directly with a key it read from Firestore, which
+  // is how a signed-in stranger could get that key. The title is made here now, and it is free
+  // of the message quota.
+  if (body.name === true) {
+    const ICONS = ['💡', '📚', '🧠', '🛠️', '✈️', '🎯', '💬', '🎨', '📈', '🏠'];
+    const said = contents.map((c) => (c.role === 'user' ? 'المستخدم: ' : 'Ayoub Ai: ') +
+      (c.parts || []).map((p2) => p2.text || '').join(' ')).join('\n').slice(-4000);
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: 'سمّي الثريد بكلمة أو تلاتة بالعربي (بدون علامات ترقيم) واختار أيقونة من القائمة. رجّع JSON فقط.' }] },
+          contents: [{ role: 'user', parts: [{ text: 'الثريد:\n' + said + '\n\nالأيقونات المتاحة: ' + ICONS.join(' ') }] }],
+          generationConfig: {
+            responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 80,
+            responseSchema: { type: 'object', properties: { title: { type: 'string' }, icon: { type: 'string' } }, required: ['title'] },
+          },
+        }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!r.ok) return J({ error: 'name', msg: 'مش قادر أسمّي الثريد دلوقتي.' }, 502);
+      const j = await r.json();
+      const t = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || []).map((x) => x.text || '').join('');
+      const got = JSON.parse(t);
+      return J({ title: String(got.title || '').trim().slice(0, 40), icon: ICONS.includes(got.icon) ? got.icon : '💬' });
+    } catch (e) {
+      return J({ error: 'name', msg: 'مش قادر أسمّي الثريد دلوقتي.' }, 502);
+    }
+  }
+
   if (role === 'user') {
     const slot = await takeFreeSlot(subOf);
     if (!slot.ok) return J({ error: 'limit', msg: slot.msg }, 429);
