@@ -6,6 +6,8 @@ import { SYSTEM, loadMem, saveMem, compact } from '../lib/brain.js';
 import { webIntent, webTask } from '../lib/web.js';
 import { checkAnyToken, getJwks } from '../lib/img.js';
 import { get as blobGet, put as blobPut } from '@vercel/blob';
+import { request as httpsRequest } from 'node:https';
+import { randomBytes } from 'node:crypto';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -18,6 +20,9 @@ const ATTEMPT_MS = 9000;
 
 // What the app can really do about sending to a person. The model used to answer that it cannot
 // send anything, which was true of the model and false of the app around it.
+// Voice mode: he spoke, so the answer is written to be heard, not read.
+const VOICE_LINE = '\n\nالمستخدم كلّمك بصوته في وضع الكلام. رد بالعربي المصري في جملة أو جملتين قصار،' +
+  ' بأسلوب كلام مش كتابة، وبدون قوايم ولا رموز ولا مارك داون، عشان الرد بيتقري عليه بصوت عالي.';
 const APP_LINE = '\n\nأنت شغال جوه تطبيق AYOUB Ai على الأندرويد. لو المستخدم طلب تبعت رسالة لحد (باسم أو برقم):' +
   ' متقولش إنك مش قادر. قول إنك هتجهز الرسالة وتفتح واتساب أو تطبيق الرسايل وهي متعبية، وهو يدوس إرسال.' +
   ' التطبيق بيعمل ده فعلاً لما الرسالة تبدأ بفعل زي «ابعت» أو «كلم» ومعاها اسم أو رقم.';
@@ -113,7 +118,14 @@ export async function POST(request) {
     if (!text) continue;
     contents.push({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: text.slice(0, 8000) }] });
   }
-  if (!contents.length) return new Response(JSON.stringify({ error: 'empty' }), { status: 400, headers: CORS });
+  const aud = typeof body.audio === 'string' && body.audio.length < 8000000 ? body.audio.replace(/^data:[^,]*,/, '') : '';
+  const audMime = typeof body.audioMime === 'string' && /^audio\//.test(body.audioMime) ? body.audioMime : 'audio/webm';
+  if (aud) {
+    let last = contents[contents.length - 1];
+    if (!last || last.role !== 'user') { last = { role: 'user', parts: [] }; contents.push(last); }
+    last.parts.push({ inline_data: { mime_type: audMime, data: aud } });
+  }
+  if (!contents.length && body.action !== 'livecheck') return new Response(JSON.stringify({ error: 'empty' }), { status: 400, headers: CORS });
 
   const img = typeof body.image === 'string' && body.image.length < 4000000 ? body.image.replace(/^data:[^,]*,/, '') : '';
   if (img) {
@@ -132,6 +144,44 @@ export async function POST(request) {
     role = await callerRole(p);
   } catch (e) { role = ''; }
   if (!role) return J({ error: 'forbidden', msg: 'الحساب ده مش مسموح له يستخدم المساعد.' }, 403);
+
+  // Does this key actually reach the live streaming voice API? Answered from the server, where
+  // the key lives, so nothing about the key leaves it: only what the API said back.
+  if (body.action === 'livecheck') {
+    const out = { hasKey: !!key, models: [], live: false };
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key), { signal: AbortSignal.timeout(12000) });
+      out.listStatus = r.status;
+      const j = await r.json();
+      out.models = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('bidiGenerateContent')).map((m) => m.name);
+      out.live = out.models.length > 0;
+      if (j.error) out.listError = String(j.error.message || '').slice(0, 200);
+    } catch (e) { out.listError = String((e && e.message) || e).slice(0, 200); }
+    out.ws = await new Promise((resolve) => {
+      let settled = false;
+      const done = (o) => { if (!settled) { settled = true; resolve(o); } };
+      try {
+        const u = new URL('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(key));
+        const req = httpsRequest({
+          host: u.hostname, path: u.pathname + u.search, method: 'GET',
+          headers: {
+            Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13',
+            'Sec-WebSocket-Key': randomBytes(16).toString('base64'),
+          },
+        });
+        req.setTimeout(9000, () => { req.destroy(); done({ status: 'timeout' }); });
+        req.on('upgrade', (res, socket) => { socket.destroy(); done({ status: res.statusCode, upgraded: true }); });
+        req.on('response', (res) => {
+          let b = '';
+          res.on('data', (d) => { b += d; });
+          res.on('end', () => done({ status: res.statusCode, upgraded: false, body: b.slice(0, 300) }));
+        });
+        req.on('error', (e) => done({ error: String((e && e.message) || e).slice(0, 200) }));
+        req.end();
+      } catch (e) { done({ error: String((e && e.message) || e).slice(0, 200) }); }
+    });
+    return J(out);
+  }
 
   // Thread titles: the app used to ask Gemini directly with a key it read from Firestore, which
   // is how a signed-in stranger could get that key. The title is made here now, and it is free
@@ -226,7 +276,7 @@ export async function POST(request) {
           const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-            body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM + (body.client === 'app' ? APP_LINE : '') }] }, contents }),
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM + (body.client === 'app' ? APP_LINE : '') + (aud ? VOICE_LINE : '') }] }, contents }),
             signal: ac.signal,
           });
           if (!r.ok || !r.body) {
