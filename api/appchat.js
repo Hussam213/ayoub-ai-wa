@@ -45,7 +45,7 @@ const pairKey = (a, b) => [a, b].sort().join('_');
 // not the provider's: he hit it while testing his own app. Now the hourly guard belongs to
 // guests only. What protects the free quota for everybody is the day, and when a day is spent
 // the reply says exactly that instead of asking him to wait a while.
-const FREE = { userHour: 12, userDay: 40, ownerDay: 250, all: 500 };
+const FREE = { userHour: 25, userDay: 60, ownerDay: 250, all: 500 };
 const cairo = (ms) => new Date(ms + 2 * 3600 * 1000).toISOString();
 const dayKey = () => cairo(Date.now()).slice(0, 10);
 const hourKey = () => cairo(Date.now()).slice(0, 13);
@@ -159,6 +159,14 @@ async function cfAnswer(sysText, contents) {
   return '';
 }
 
+// Enough of the signed-in address to recognise which account a phone is on, never the whole one.
+const maskedEmail = (p) => {
+  const m = String((p && p.email) || '');
+  if (!m || !/@/.test(m)) return String((p && p.phone_number) || '') ? 'phone' : 'none';
+  const [a, b] = m.split('@');
+  return a.slice(0, 2) + '***@' + b;
+};
+
 const J = (o, s2) => new Response(JSON.stringify(o), { status: s2 || 200, headers: Object.assign({ 'content-type': 'application/json' }, CORS) });
 
 export async function OPTIONS() { return new Response(null, { status: 204, headers: CORS }); }
@@ -195,10 +203,12 @@ export async function POST(request) {
   let ownerId = '';
   let role = '';
   let subOf = '';
+  let payload = null;
   try {
     const tok = typeof body.token === 'string' ? body.token : '';
     const p = tok ? checkAnyToken(tok, await getJwks()) : null;
     subOf = String((p && p.sub) || '');
+    payload = p || null;
     role = await callerRole(p);
   } catch (e) { role = ''; }
   if (!role) return J({ error: 'forbidden', msg: 'الحساب ده مش مسموح له يستخدم المساعد.' }, 403);
@@ -318,6 +328,7 @@ export async function POST(request) {
       usedDay: mine.n || 0, usedHour: mine.hn || 0,
       dayCap: role === 'owner' ? FREE.ownerDay : FREE.userDay,
       hourCap: role === 'owner' ? 0 : FREE.userHour,
+      who: maskedEmail(p),
     });
   }
 
