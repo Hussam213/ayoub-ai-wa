@@ -1,4 +1,4 @@
-// أيبو bridge endpoint: used by the unofficial WhatsApp bridge (Baileys) running on a free host.
+// Aybo bridge endpoint: used by the unofficial WhatsApp bridge (Baileys) running on a free host.
 // Same brain, image and command logic as the Meta webhook, but replies are returned to the caller.
 import { loadMem, saveMem, compact, ask, WA_NOTE } from '../lib/brain.js';
 import { recordUse } from '../lib/stats.js';
@@ -17,7 +17,7 @@ function authed(request) {
 }
 const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'Content-Type': 'application/json' } });
 
-export async function GET() { return new Response('أيبو bridge endpoint', { status: 200 }); }
+export async function GET() { return new Response('Aybo bridge endpoint', { status: 200 }); }
 
 export async function POST(request) {
   if (!authed(request)) return J({ error: 'forbidden' }, 403);
@@ -122,7 +122,7 @@ export async function POST(request) {
     try { reply = toWhatsApp(await ask(h, img, mem.summary, WA_NOTE + persona)); } catch { reply = 'حصل ضغط على الخدمة دلوقتي. جرّب تاني بعد شوية.'; h.pop(); failed = true; }
     if (!failed) h.push({ role: 'model', text: reply });
     const today = cairoDayKey();
-    if (!failed && prefs.promoDay !== today) { prefs.promoDay = today; reply += '\n\n📌 عايز مميزات أكتر؟ جرّب موقع أيبو: ' + SITE; await savePrefs(mkey, prefs); }
+    if (!failed && prefs.promoDay !== today) { prefs.promoDay = today; reply += '\n\n📌 عايز مميزات أكتر؟ جرّب موقع Aybo: ' + SITE; await savePrefs(mkey, prefs); }
     await compact(mem); await saveMem(mkey, mem);
     out.texts.push(reply); await recordUse(mkey, name, phone, '', Date.now());
   } catch (e) { console.error('bridge', String(e.message || e).slice(0, 200)); out.texts.push('حصل خطأ. جرّب تاني بعد شوية.'); }

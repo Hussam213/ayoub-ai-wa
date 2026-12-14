@@ -1,4 +1,4 @@
-// أيبو app sign-in: a 6-digit code delivered through the Telegram bot, exchanged for a
+// Aybo app sign-in: a 6-digit code delivered through the Telegram bot, exchanged for a
 // stable Firebase identity. No SMS, so nothing here touches a paid plan.
 //
 // POST /api/appauth {action:'start',  phone}          -> sends the code to the owner's Telegram chat
@@ -150,7 +150,7 @@ export async function POST(request) {
     const code = String(randomInt(100000, 1000000));
     const rec2 = { h: codeHash(rec.phone, code), exp: nowMs + TTL_MS, tries: 0, windowStart, sent: sentInWindow + 1 };
     await writeRec(rec.phone, rec2);
-    const sent = await sendTelegramTo(rec.chat, 'كود دخول أيبو: ' + code + '\nصالح 10 دقايق. لو مش انت اللي طلبه، اتجاهله.');
+    const sent = await sendTelegramTo(rec.chat, 'كود دخول Aybo: ' + code + '\nصالح 10 دقايق. لو مش انت اللي طلبه، اتجاهله.');
     if (!sent.ok) {
       await writeRec(rec.phone, { ...rec2, h: '', exp: 0 });
       return J({ error: 'delivery', msg: 'مش قادر أبعت الكود على تيليجرام دلوقتي. جرّب تاني.' }, 502);
@@ -171,7 +171,7 @@ export async function POST(request) {
     const code = String(randomInt(100000, 1000000));
     const rec = { h: codeHash(phone, code), exp: nowMs + TTL_MS, tries: 0, windowStart, sent: sentInWindow + 1 };
     await writeRec(phone, rec);
-    const sent = await sendTelegram('كود دخول أيبو: ' + code + '\nصالح 10 دقايق. لو مش انت اللي طلبه، اتجاهله.');
+    const sent = await sendTelegram('كود دخول Aybo: ' + code + '\nصالح 10 دقايق. لو مش انت اللي طلبه، اتجاهله.');
     if (!sent.ok) {
       await writeRec(phone, { ...rec, h: '', exp: 0 });
       return J({ error: 'delivery', msg: 'مش قادر أبعت الكود على تيليجرام دلوقتي. جرّب تاني بعد شوية.' }, 502);

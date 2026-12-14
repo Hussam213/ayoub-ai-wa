@@ -1,4 +1,4 @@
-// أيبو app chat: one assistant for bot, site and app.
+// Aybo app chat: one assistant for bot, site and app.
 // Streams the reply as it is generated, so the app shows words in about a second instead of
 // waiting for the whole answer. Model order is fastest-healthy first, and every attempt has
 // its own timeout, so one hanging model cannot stall the reply.
@@ -24,7 +24,7 @@ const ATTEMPT_MS = 9000;
 const VOICE_LINE = '\n\nالمستخدم كلّمك بصوته في وضع الكلام. رد بالمصري العادي (مش فصحى) في جملة أو جملتين قصار،' +
   ' بأسلوب كلام مش كتابة، وبدون قوايم ولا رموز ولا مارك داون، عشان الرد بيتقري عليه بصوت عالي.' +
   ' لو الصوت مش واضح قول إنك ما سمعتش كويس بدل ما تخمّن.';
-const APP_LINE = '\n\nأنت شغال جوه تطبيق أيبو على الأندرويد. لو المستخدم طلب تبعت رسالة لحد (باسم أو برقم):' +
+const APP_LINE = '\n\nأنت شغال جوه تطبيق Aybo على الأندرويد. لو المستخدم طلب تبعت رسالة لحد (باسم أو برقم):' +
   ' متقولش إنك مش قادر. قول إنك هتجهز الرسالة وتفتح واتساب أو تطبيق الرسايل وهي متعبية، وهو يدوس إرسال.' +
   ' التطبيق بيعمل ده فعلاً لما الرسالة تبدأ بفعل زي «ابعت» أو «كلم» ومعاها اسم أو رقم.';
 
@@ -226,7 +226,7 @@ export async function POST(request) {
   // of the message quota.
   if (body.name === true) {
     const ICONS = ['💡', '📚', '🧠', '🛠️', '✈️', '🎯', '💬', '🎨', '📈', '🏠'];
-    const said = contents.map((c) => (c.role === 'user' ? 'المستخدم: ' : 'أيبو: ') +
+    const said = contents.map((c) => (c.role === 'user' ? 'المستخدم: ' : 'Aybo: ') +
       (c.parts || []).map((p2) => p2.text || '').join(' ')).join('\n').slice(-4000);
     try {
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {

@@ -1,4 +1,4 @@
-// أيبو WhatsApp bot scheduler: sends due reminders and the optional morning study plan.
+// Aybo WhatsApp bot scheduler: sends due reminders and the optional morning study plan.
 // Triggered free by a GitHub Actions cron (see .github/workflows/cron.yml). Low-stakes shared key
 // only gates triggering the processor; it cannot read user data.
 import { loadStats } from '../lib/stats.js';

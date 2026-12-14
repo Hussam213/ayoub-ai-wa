@@ -55,9 +55,9 @@ async function sendCode(to, code) {
     // Plain text only, no links, code in the subject as well as the body: a brand-new sender
     // with no domain gets sorted into spam on its HTML and its links, not on its words.
     await tx.sendMail({
-      from: '"أيبو" <' + user + '>',
+      from: '"Aybo" <' + user + '>',
       to,
-      subject: 'أيبو - كود الدخول ' + code,
+      subject: 'Aybo - كود الدخول ' + code,
       text: 'كود الدخول ' + code + '\n\nصالح 10 دقايق، ولمرة واحدة.\nلو مش انت اللي طلبت الكود، اتجاهله.',
     });
     return { ok: true };
