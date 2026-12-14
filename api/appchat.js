@@ -81,7 +81,9 @@ export async function POST(request) {
             }
           }
           answer = answer.replace(/[\[（(]\s*صورة[^\]）)]*[\]）)]/g, '').replace(/\n{3,}/g, '\n\n').trim();
-          if (shot && /ماجاتش|مفيش صورة/.test(answer)) {
+          if (shot && /مش فاهم|ماجاتش|مفيش صورة|مافتحتش|مش قادر/.test(answer)) {
+            answer = 'فتحت اللينك وأهي صورة الصفحة.';
+          } else if (shot && /ماجاتش|مفيش صورة/.test(answer)) {
             answer = answer.split('\n').filter((l) => !/ماجاتش|مفيش صورة/.test(l)).join('\n').trim();
           }
           send({ t: answer + note });
