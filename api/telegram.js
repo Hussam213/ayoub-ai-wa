@@ -179,7 +179,9 @@ export async function POST(request) {
     const me = grp ? await getMe() : null;
     if (grp) await noteGroup(m.chat);
     const owner = await ownerId();
-    const isOwner = !!owner && owner === m.from.id;
+    // The owner record is JSON, so the id can come back as a number or a string; compare
+    // the digits, not the type, or the real owner silently loses every owner-only path.
+    const isOwner = !!owner && String(owner) === String(m.from.id);
     const rawAll = m.text || m.caption || '';
     if (grp && /^\/claim\b/i.test(rawAll)) { await send(chat, 'ابعت /claim وبعده الكود في شات خاص معايا، مش في الجروب.', m.message_id); return new Response('ok', { status: 200 }); }
     if (!grp) {
