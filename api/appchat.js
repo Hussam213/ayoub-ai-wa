@@ -5,7 +5,7 @@
 import { SYSTEM, loadMem, saveMem, compact } from '../lib/brain.js';
 import { webIntent, webTask } from '../lib/web.js';
 import { checkAnyToken, getJwks } from '../lib/img.js';
-import { get as blobGet } from '@vercel/blob';
+import { get as blobGet, put as blobPut } from '@vercel/blob';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -22,6 +22,40 @@ const ATTEMPT_MS = 9000;
 const OWNER_MAIL = 'ayophussam21@gmail.com';
 const OWNER_PHONE = '201032240733';
 const pairKey = (a, b) => [a, b].sort().join('_');
+
+// Anyone who signs in with an email may use the app, but the key behind it is the owner's
+// free Gemini key, so each person and the whole app have a ceiling. The owner and the people
+// he accepted as peers are never counted.
+const FREE = { hour: 10, day: 30, all: 300 };
+const cairo = (ms) => new Date(ms + 2 * 3600 * 1000).toISOString();
+const dayKey = () => cairo(Date.now()).slice(0, 10);
+const hourKey = () => cairo(Date.now()).slice(0, 13);
+
+async function blobPutJson(k, o) {
+  try {
+    await blobPut(k, JSON.stringify(o), {
+      access: 'private', allowOverwrite: true, addRandomSuffix: false,
+      contentType: 'application/json', cacheControlMaxAge: 0,
+    });
+  } catch (e) { console.log('rate write', String(e && e.message || e).slice(0, 120)); }
+}
+
+// One soft counter per person per day (with an hourly bucket inside it) and one for the app.
+async function takeFreeSlot(uid) {
+  const dk = dayKey(), hk = hourKey();
+  const uk = 'rate/app/' + dk + '/' + String(uid).replace(/[^A-Za-z0-9_-]/g, '') + '.json';
+  const gk = 'rate/app/' + dk + '/_all.json';
+  const [u, g] = await Promise.all([blobJson(uk), blobJson(gk)]);
+  const me = u && u.day === dk ? u : { day: dk, n: 0, hk, hn: 0 };
+  if (me.hk !== hk) { me.hk = hk; me.hn = 0; }
+  const all = g && g.day === dk ? g : { day: dk, n: 0 };
+  if (me.hn >= FREE.hour) return { ok: false, msg: 'وصلت لحد الرسايل في الساعة (' + FREE.hour + ' رسالة في الساعة). استنى شوية وجرّب تاني.' };
+  if (me.n >= FREE.day) return { ok: false, msg: 'وصلت لحدك اليومي في النسخة المجانية (' + FREE.day + ' رسالة في اليوم). الرسايل هتشتغل تاني بعد نص الليل.' };
+  if (all.n >= FREE.all) return { ok: false, msg: 'النسخة المجانية وصلت لحدها النهاردة. جرّب تاني بكرة.' };
+  me.n++; me.hn++; all.n++;
+  await Promise.all([blobPutJson(uk, me), blobPutJson(gk, all)]);
+  return { ok: true };
+}
 async function blobJson(k) {
   try {
     const r = await blobGet(k, { access: 'private', useCache: false });
@@ -40,14 +74,22 @@ async function callerRole(p) {
     const { acctEmailFor } = await import('./emailcode.js');
     if (mail && mail === acctEmailFor(OWNER_MAIL)) return 'owner';
   } catch (e) {}
-  // A real sign-in path only: the app mints p<digits>@app.ayoub.ai accounts.
-  if (!/@app\.ayoub\.ai$/.test(mail)) return '';
-  const me = await blobJson('peer/uid/' + String(p.sub) + '.json');
-  const owner = await blobJson('peer/owner.json');
-  if (!me || !me.id || !owner || !owner.id || me.id === owner.id) return '';
-  const c = await blobJson('peer/conn/' + pairKey(me.id, owner.id) + '.json');
-  return c && c.state === 'accepted' ? 'peer' : '';
+  // Anonymous sign-in is gone from the app, so a token with no address gets nothing.
+  if (!mail || !/@/.test(mail)) return '';
+  // Email-code accounts, for anybody, are minted as <opaque>@app.ayoub.ai. If this one is a
+  // person the owner accepted as a peer it stays uncounted; otherwise it is an ordinary person.
+  if (/@app\.ayoub\.ai$/.test(mail)) {
+    const me = await blobJson('peer/uid/' + String(p.sub) + '.json');
+    const owner = await blobJson('peer/owner.json');
+    if (me && me.id && owner && owner.id && me.id !== owner.id) {
+      const c = await blobJson('peer/conn/' + pairKey(me.id, owner.id) + '.json');
+      if (c && c.state === 'accepted') return 'peer';
+    }
+  }
+  // Everyone else who signed in with an email may use the app, inside the free caps below.
+  return 'user';
 }
+
 const J = (o, s2) => new Response(JSON.stringify(o), { status: s2 || 200, headers: Object.assign({ 'content-type': 'application/json' }, CORS) });
 
 export async function OPTIONS() { return new Response(null, { status: 204, headers: CORS }); }
@@ -76,12 +118,18 @@ export async function POST(request) {
   const key = process.env.GEMINI_KEY;
   let ownerId = '';
   let role = '';
+  let subOf = '';
   try {
     const tok = typeof body.token === 'string' ? body.token : '';
     const p = tok ? checkAnyToken(tok, await getJwks()) : null;
+    subOf = String((p && p.sub) || '');
     role = await callerRole(p);
   } catch (e) { role = ''; }
   if (!role) return J({ error: 'forbidden', msg: 'الحساب ده مش مسموح له يستخدم المساعد.' }, 403);
+  if (role === 'user') {
+    const slot = await takeFreeSlot(subOf);
+    if (!slot.ok) return J({ error: 'limit', msg: slot.msg }, 429);
+  }
   if (role === 'owner') ownerId = process.env.APP_OWNER_ID || '201032240733';
   const enc = new TextEncoder();
   const stream = new ReadableStream({
