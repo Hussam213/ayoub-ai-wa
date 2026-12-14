@@ -204,6 +204,13 @@ export async function POST(request) {
     if (last && last.role === 'user') last.parts.push({ inline_data: { mime_type: body.imageMime || 'image/jpeg', data: img } });
   }
 
+  // English in, English out: a message written in Latin letters gets an English answer even when
+  // the app's own screen is Arabic. Relying on the model to notice was not enough.
+  const lastSaid = (contents.length ? (contents[contents.length - 1].parts || []).map((p) => p.text || '').join(' ') : '');
+  const latin = (lastSaid.match(/[A-Za-z]/g) || []).length;
+  const arabic = (lastSaid.match(/[\u0600-\u06FF]/g) || []).length;
+  const wantsEnglish = body.lang === 'en' || (latin > 3 && latin > arabic * 2);
+
   const key = process.env.GEMINI_KEY;
   let ownerId = '';
   let role = '';
@@ -420,7 +427,7 @@ export async function POST(request) {
           done = true;
         }
       }
-      const sysText = SYSTEM + (body.client === 'app' ? APP_LINE : '') + (aud ? VOICE_LINE : '') + (body.lang === 'en' ? EN_LINE : '');
+      const sysText = SYSTEM + (body.client === 'app' ? APP_LINE : '') + (aud ? VOICE_LINE : '') + (wantsEnglish ? EN_LINE : '');
       const order = aud ? ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] : MODELS;
       for (const model of order) {
         if ((bad[model] || 0) > Date.now()) continue;
