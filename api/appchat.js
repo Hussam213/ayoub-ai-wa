@@ -3,6 +3,8 @@
 // waiting for the whole answer. Model order is fastest-healthy first, and every attempt has
 // its own timeout, so one hanging model cannot stall the reply.
 import { SYSTEM } from '../lib/brain.js';
+import { webIntent, webTask } from '../lib/web.js';
+import { checkAnyToken, getJwks } from '../lib/img.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -37,12 +39,41 @@ export async function POST(request) {
   }
 
   const key = process.env.GEMINI_KEY;
+  let ownerId = '';
+  try {
+    const tok = typeof body.token === 'string' ? body.token : '';
+    if (tok) {
+      const p = checkAnyToken(tok, await getJwks());
+      const mail = String((p && p.email) || '').toLowerCase();
+      const phone = String((p && (p.phone_number || p.phone)) || '').replace(/\D/g, '');
+      if (mail === 'ayophussam21@gmail.com' || phone === '201032240733') ownerId = process.env.APP_OWNER_ID || '201032240733';
+    }
+  } catch (e) {}
   const enc = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
       const send = (o) => { try { controller.enqueue(enc.encode('data: ' + JSON.stringify(o) + '\n\n')); } catch (e) {} };
       const started = Date.now();
       let done = false;
+
+      // Web tasks: the same browser path the bot uses (Cloudflare Worker session capture),
+      // so the app never grows a second implementation.
+      const lastText = (contents[contents.length - 1]?.parts || []).map((p) => p.text || '').join(' ');
+      const wantsWeb = webIntent(lastText) || (/https?:\/\//i.test(lastText) && /(افتح|ادخل|دوس|اكتب|ابحث|سكرين|screenshot|open)/i.test(lastText));
+      if (wantsWeb) {
+        try {
+          const r = await webTask(lastText, ownerId ? { id: ownerId } : '');
+          const answer = String((r && r.answer) || '').trim() || 'فتحت الصفحة، وفيها: ' + String((r && r.text) || '').slice(0, 800);
+          send({ t: answer });
+          if (r && r.shot) send({ shot: r.shot });
+          send({ done: true, web: true, ms: Date.now() - started });
+          done = true;
+        } catch (e) {
+          send({ t: 'حاولت أفتح الصفحة ومعرفتش: ' + String(e.message || e).slice(0, 160) });
+          send({ done: true, web: true, ms: Date.now() - started });
+          done = true;
+        }
+      }
       for (const model of MODELS) {
         if ((bad[model] || 0) > Date.now()) continue;
         const ac = new AbortController();
