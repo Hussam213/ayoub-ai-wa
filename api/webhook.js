@@ -6,7 +6,7 @@ import { imageIntent, generateImage, qualityRequest, generateQuality, waSendImag
 import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink, gateTail } from '../lib/web.js';
 
 const GRAPH = 'https://graph.facebook.com/v24.0/';
-const SITE = 'https://hussam213.github.io/ayoub-ai/';
+const SITE = 'https://hussam213.github.io/ayoub-ai/app/';
 const seen = globalThis.__seen || (globalThis.__seen = new Set());
 
 function toWhatsApp(t) {

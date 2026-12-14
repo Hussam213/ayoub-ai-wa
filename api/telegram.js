@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, HELP_TEXT } from '../lib/feats.js';
 import { imageIntent, generateImage, qualityRequest, generateQuality, tgSendPhoto, editIntent, editImage } from '../lib/img.js';
 
-const SITE = 'https://hussam213.github.io/ayoub-ai/';
+const SITE = 'https://hussam213.github.io/ayoub-ai/app/';
 const WA_LINK = 'https://wa.me/201124076875';
 const BUTTONS = { inline_keyboard: [[{ text: '🌐 موقع Ayoub Ai', url: SITE }], [{ text: '💬 بوت واتساب', url: WA_LINK }]] };
 // slash command aliases -> the Arabic commands the shared feature router understands
@@ -125,7 +125,7 @@ export async function GET(request) {
   const u = new URL(request.url);
   if (!process.env.TG_TOKEN) return new Response('Telegram bot is not configured yet', { status: 200 });
   if (u.searchParams.get('setup') === 'profile') {
-    const site = 'https://hussam213.github.io/ayoub-ai/';
+    const site = 'https://hussam213.github.io/ayoub-ai/app/';
     const out = {};
     out.name = await call('setMyName', { name: 'Ayoub Ai' });
     out.about = await call('setMyShortDescription', { short_description: 'مساعدك الذكي المجاني من HUSSAM AYOUB - ' + site });

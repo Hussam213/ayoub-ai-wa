@@ -7,7 +7,7 @@ import { imageIntent, generateImage, editIntent, editImage } from '../lib/img.js
 import { timingSafeEqual } from 'node:crypto';
 import { loginLink, vaultList, vaultDelete, vaultIntent, webIntent, webTask, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink, gateTail } from '../lib/web.js';
 
-const SITE = 'https://hussam213.github.io/ayoub-ai/';
+const SITE = 'https://hussam213.github.io/ayoub-ai/app/';
 function toWhatsApp(t) { return t.replace(/\*\*([^*]+)\*\*/g, '*$1*').replace(/^\s*\* /gm, '- ').replace(/^#{1,6}\s*/gm, '').trim(); }
 function authed(request) {
   const s = process.env.BRIDGE_SECRET || '';
