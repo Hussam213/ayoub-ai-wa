@@ -16,6 +16,12 @@ const CORS = {
 const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
 const ATTEMPT_MS = 9000;
 
+// What the app can really do about sending to a person. The model used to answer that it cannot
+// send anything, which was true of the model and false of the app around it.
+const APP_LINE = '\n\nأنت شغال جوه تطبيق AYOUB Ai على الأندرويد. لو المستخدم طلب تبعت رسالة لحد (باسم أو برقم):' +
+  ' متقولش إنك مش قادر. قول إنك هتجهز الرسالة وتفتح واتساب أو تطبيق الرسايل وهي متعبية، وهو يدوس إرسال.' +
+  ' التطبيق بيعمل ده فعلاً لما الرسالة تبدأ بفعل زي «ابعت» أو «كلم» ومعاها اسم أو رقم.';
+
 
 // Only the owner, and accounts he has actually connected with, may spend the assistant.
 // The client gate is not trusted: this runs before any model call.
@@ -220,7 +226,7 @@ export async function POST(request) {
           const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-            body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents }),
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM + (body.client === 'app' ? APP_LINE : '') }] }, contents }),
             signal: ac.signal,
           });
           if (!r.ok || !r.body) {
