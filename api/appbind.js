@@ -85,7 +85,7 @@ export async function POST(request) {
     }
 
     if (action === 'poll') {
-      const t = String(b.token || '').replace(/[^a-f0-9]/gi, '').toLowerCase();
+      const t = String(b.bind || '').replace(/[^a-f0-9]/gi, '').toLowerCase();
       if (t.length !== 32) return J({ ok: false, msg: 'اللينك مش صالح.' }, 400);
       const rec = await rd(tokKey(t));
       if (!rec || rec.uid !== uid) return J({ ok: false, msg: 'اللينك مش صالح أو انتهى.' }, 400);
