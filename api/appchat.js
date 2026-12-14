@@ -26,15 +26,9 @@ const VOICE_LINE = '\n\nالمستخدم كلّمك بصوته في وضع ال�
   ' لو الصوت مش واضح قول إنك ما سمعتش كويس بدل ما تخمّن.';
 const EN_LINE = '\n\nThe person set the app to English. Answer in English, in the same friendly tone,' +
   ' even if the screen or the audio is in Arabic.';
-const APP_LINE = '\n\nأنت شغال جوه تطبيق Aybo على الأندرويد. القدرات الحقيقية اللي فيه، بالظبط:'
-  + '\n- فتح المواقع: التطبيق بيفتح أي موقع جواه. لو المستخدم طلب يدخل على موقع بحساب، قول له إنك هتفتح الموقع وتسجّل بالحساب المحفوظ على الجهاز بعد موافقته، وده اللي بيحصل فعلاً: التطبيق بيعرض عليه اسم الموقع واسم الحساب ويستنى موافقته قبل أي خطوة.'
-  + ' لو مفيش حساب محفوظ على الجهاز قول ده بصراحة واعرض عليه يحفظه من الإعدادات ← الخزنة. ماتقولش أبدًا إنك مش قادر تدخل مواقع أو إن الدخول بحسابه ممنوع — ده مش صح.'
-  + '\n- الرسايل: لو طلب تبعت رسالة لحد (باسم أو برقم)، متقولش إنك مش قادر. قول إنك هتجهز الرسالة وتفتح واتساب أو تطبيق الرسايل وهي متعبية، وهو يدوس إرسال. التطبيق بيعمل ده فعلاً لما الرسالة تبدأ بفعل زي «ابعت» أو «كلم» ومعاها اسم أو رقم.'
-  + '\n- المكالمات: لو قال «اتصل بفلان» أو «اتصل بالرقم ده»، التطبيق بيفتح الكرّاك بالرقم جاهز وهو اللي يدوس الأخضر. إنت مش بتعمل المكالمة، وما تقولش إنك مش قادر تفتح الكرّاك.'
-  + '\n- الفويس: هو بيسجّل فويس نوت والتطبيق بيبعته وترد إنت بالنص. لو طلب رد بالصوت («ابعتلي فويس»)، التطبيق بيقري ردك بصوت جهازه ويحط الصوت تحت النص. متقولش إنك مش قادر تبعت صوت.'
-  + '\n- مش موجود في التطبيق: متابعة الشاشة، الوضع اللايف، الحجز، الدفع، أو أي حاجة مالية. لو طلبها قول إنها مش موجودة بصراحة واقترح البديل.'
-  + '\n- In English, the same facts, in English: you can open the site in the app and sign in with the login he saved on his phone, once he approves it by name. Never answer "I cannot sign in on your behalf" or "for your security I cannot" — that is not true of this app. You can open the dialer with the number ready; he presses call. If he asks for a voice note, the reply comes as audio with the text under it.';
-
+const APP_LINE = '\n\nأنت شغال جوه تطبيق Aybo على الأندرويد. لو المستخدم طلب تبعت رسالة لحد (باسم أو برقم):' +
+  ' متقولش إنك مش قادر. قول إنك هتجهز الرسالة وتفتح واتساب أو تطبيق الرسايل وهي متعبية، وهو يدوس إرسال.' +
+  ' التطبيق بيعمل ده فعلاً لما الرسالة تبدأ بفعل زي «ابعت» أو «كلم» ومعاها اسم أو رقم.';
 
 
 // Only the owner, and accounts he has actually connected with, may spend the assistant.
@@ -205,13 +199,6 @@ export async function POST(request) {
     if (last && last.role === 'user') last.parts.push({ inline_data: { mime_type: body.imageMime || 'image/jpeg', data: img } });
   }
 
-  // English in, English out: a message written in Latin letters gets an English answer even when
-  // the app's own screen is Arabic. Relying on the model to notice was not enough.
-  const lastSaid = (contents.length ? (contents[contents.length - 1].parts || []).map((p) => p.text || '').join(' ') : '');
-  const latin = (lastSaid.match(/[A-Za-z]/g) || []).length;
-  const arabic = (lastSaid.match(/[\u0600-\u06FF]/g) || []).length;
-  const wantsEnglish = body.lang === 'en' || (latin > 3 && latin > arabic * 2);
-
   const key = process.env.GEMINI_KEY;
   let ownerId = '';
   let role = '';
@@ -341,7 +328,7 @@ export async function POST(request) {
       usedDay: mine.n || 0, usedHour: mine.hn || 0,
       dayCap: role === 'owner' ? FREE.ownerDay : FREE.userDay,
       hourCap: role === 'owner' ? 0 : FREE.userHour,
-      who: maskedEmail(payload),
+      who: maskedEmail(p),
     });
   }
 
@@ -428,7 +415,7 @@ export async function POST(request) {
           done = true;
         }
       }
-      const sysText = SYSTEM + (body.client === 'app' ? APP_LINE : '') + (aud ? VOICE_LINE : '') + (wantsEnglish ? EN_LINE : '');
+      const sysText = SYSTEM + (body.client === 'app' ? APP_LINE : '') + (aud ? VOICE_LINE : '') + (body.lang === 'en' ? EN_LINE : '');
       const order = aud ? ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] : MODELS;
       for (const model of order) {
         if ((bad[model] || 0) > Date.now()) continue;
