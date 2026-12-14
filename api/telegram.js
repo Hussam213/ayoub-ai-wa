@@ -307,6 +307,31 @@ export async function POST(request) {
         await stat(); return new Response('ok', { status: 200 });
       }
     } catch (e) { console.error('tg vault', String(e.message || e).slice(0, 200)); }
+    // Deep-link sign-in: the app asked for a one-time token, the person tapped Start here,
+    // and this chat is now the only chat that can receive that sign-in's code.
+    const lk = /^\/start(?:@\w+)?\s+link_([a-f0-9]{32})\s*$/i.exec(raw0);
+    if (lk && !grp) {
+      try {
+        const token = lk[1].toLowerCase();
+        const key = 'applink/' + token + '.json';
+        const rec = await readJson(key, null);
+        let msg = 'اللينك ده مش صالح أو انتهى. اطلب واحد جديد من التطبيق.';
+        if (rec && !rec.used && Date.now() <= (rec.exp || 0)) {
+          if (!rec.chat) {
+            rec.chat = chat.id;
+            await writeJson(key, rec);
+            msg = 'اتربطت بالتطبيق ✅\nارجع للتطبيق دلوقتي وهو هيبعتلك كود الدخول هنا.';
+          } else if (String(rec.chat) === String(chat.id)) {
+            msg = 'الشات ده مربوط بالفعل. ارجع للتطبيق وأكمل.';
+          } else {
+            msg = 'اللينك ده اتفتح من شات تاني قبل كده. اطلب لينك جديد من التطبيق.';
+          }
+        }
+        await send(chat, msg, replyTo);
+      } catch (e) { console.error('tg applink', String(e.message || e).slice(0, 150)); }
+      return new Response('ok', { status: 200 });
+    }
+
     const sp = /^\/start(?:@\w+)?\s+inv_([A-Za-z0-9]{4,8})\s*$/i.exec(raw0);
     if (sp && !grp) {
       try {

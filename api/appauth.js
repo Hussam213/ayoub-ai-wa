@@ -6,7 +6,7 @@
 //
 // The password is derived on the server from the phone number and a secret, so the same phone
 // always maps to the same Firebase account on any device, and nothing is stored in the clear.
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomInt, randomBytes, timingSafeEqual } from 'node:crypto';
 import { put, get } from '@vercel/blob';
 
 const CORS = {
@@ -59,6 +59,41 @@ async function writeRec(phone, rec) {
   });
 }
 
+const keyOfLink = (t) => 'applink/' + t + '.json';
+
+async function readLink(token) {
+  try {
+    const r = await get(keyOfLink(token), { access: 'private', useCache: false });
+    if (!r || r.statusCode !== 200) return null;
+    return JSON.parse(await new Response(r.stream).text());
+  } catch { return null; }
+}
+
+const BOTU = globalThis.__botu || (globalThis.__botu = { name: '', at: 0 });
+async function botUsername() {
+  if (BOTU.name && Date.now() - BOTU.at < 3600e3) return BOTU.name;
+  const token = process.env.TG_TOKEN;
+  if (!token) return '';
+  try {
+    const r = await fetch('https://api.telegram.org/bot' + token + '/getMe', { signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    if (j && j.ok && j.result && j.result.username) { BOTU.name = j.result.username; BOTU.at = Date.now(); return BOTU.name; }
+  } catch (e) {}
+  return '';
+}
+
+async function sendTelegramTo(chat, text) {
+  const token = process.env.TG_TOKEN;
+  if (!token) return { ok: false, why: 'no-token' };
+  const r = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ chat_id: String(chat), text, disable_web_page_preview: true }),
+  });
+  const j = await r.json().catch(() => ({}));
+  return { ok: !!j.ok, why: j.ok ? '' : (j.description || 'send failed') };
+}
+
 async function sendTelegram(text) {
   const token = process.env.TG_TOKEN;
   if (!token) return { ok: false, why: 'no-token' };
@@ -77,8 +112,46 @@ export async function POST(request) {
   const action = String(body.action || '');
   const phone = norm(body.phone);
   if (!phone) return J({ error: 'phone', msg: 'الرقم مش مفهوم. اكتبه كده: 01012345678 أو +201012345678' }, 400);
-  if (phone !== OWNER_PHONE()) {
-    return J({ error: 'not-owner', msg: 'الدخول بالكود لسه للحساب صاحبه بس. لو ده رقمك وانت مش صاحب الحساب، محتاج البوت يبعتلك الكود الأول — قولي وأنا أظبطها.' }, 403);
+  // The owner can ask for a code straight to his own chat. Anyone else has to come through
+  // a one-time deep link that binds their own Telegram chat to this pending sign-in.
+  if (action === 'start' && phone !== OWNER_PHONE()) {
+    return J({ error: 'link-required', msg: 'استخدم زر «الدخول من تيليجرام» — الكود بيتبعت للشات اللي هتفتحه انت.' }, 403);
+  }
+
+  if (action === 'linkstart') {
+    const token = randomBytes(16).toString('hex');
+    const rec = { phone, exp: Date.now() + TTL_MS, chat: 0, used: false, at: Date.now() };
+    await put(keyOfLink(token), JSON.stringify(rec), { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 0 });
+    const bot = await botUsername();
+    if (!bot) return J({ error: 'bot', msg: 'مش قادر أوصل للبوت دلوقتي. جرّب تاني.' }, 502);
+    return J({ ok: true, url: 'https://t.me/' + bot + '?start=link_' + token, token, ttl: Math.round(TTL_MS / 1000) });
+  }
+
+  if (action === 'linkpoll') {
+    const token = String(body.token || '').replace(/[^a-f0-9]/gi, '').toLowerCase();
+    if (token.length !== 32) return J({ error: 'token', msg: 'اللينك مش صالح. اطلب واحد جديد.' }, 400);
+    const rec = await readLink(token);
+    if (!rec) return J({ error: 'expired', msg: 'اللينك انتهى. اطلب واحد جديد من التطبيق.' }, 400);
+    if (rec.used) return J({ error: 'used', msg: 'اللينك ده استخدم قبل كده. اطلب واحد جديد.' }, 400);
+    if (Date.now() > rec.exp) return J({ error: 'expired', msg: 'اللينك انتهى. اطلب واحد جديد من التطبيق.' }, 400);
+    if (!rec.chat) return J({ ok: true, bound: false, msg: 'مستني ما تفتح اللينك في تيليجرام وتدوس Start.' });
+    // The chat that tapped the link gets the code, and only that chat.
+    const prev = await readRec(rec.phone);
+    const nowMs = Date.now();
+    const windowStart = prev && prev.windowStart && nowMs - prev.windowStart < 3600e3 ? prev.windowStart : nowMs;
+    const sentInWindow = prev && prev.windowStart === windowStart ? (prev.sent || 0) : 0;
+    if (sentInWindow >= 6) return J({ error: 'too-many', msg: 'طلبت كود كتير على الرقم ده. جرّب بعد ساعة.' }, 429);
+    const code = String(randomInt(100000, 1000000));
+    const rec2 = { h: codeHash(rec.phone, code), exp: nowMs + TTL_MS, tries: 0, windowStart, sent: sentInWindow + 1 };
+    await writeRec(rec.phone, rec2);
+    const sent = await sendTelegramTo(rec.chat, 'كود دخول AYOUB Ai: ' + code + '\nصالح 10 دقايق. لو مش انت اللي طلبه، اتجاهله.');
+    if (!sent.ok) {
+      await writeRec(rec.phone, { ...rec2, h: '', exp: 0 });
+      return J({ error: 'delivery', msg: 'مش قادر أبعت الكود على تيليجرام دلوقتي. جرّب تاني.' }, 502);
+    }
+    rec.used = true;
+    await put(keyOfLink(token), JSON.stringify(rec), { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 0 });
+    return J({ ok: true, bound: true, phone: rec.phone, sent: 'telegram', ttl: Math.round(TTL_MS / 1000) });
   }
 
   if (action === 'start') {
