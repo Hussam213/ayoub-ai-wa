@@ -2,7 +2,7 @@
 // Streams the reply as it is generated, so the app shows words in about a second instead of
 // waiting for the whole answer. Model order is fastest-healthy first, and every attempt has
 // its own timeout, so one hanging model cannot stall the reply.
-import { SYSTEM } from '../lib/brain.js';
+import { SYSTEM, loadMem, saveMem, compact } from '../lib/brain.js';
 import { webIntent, webTask } from '../lib/web.js';
 import { checkAnyToken, getJwks } from '../lib/img.js';
 
@@ -55,6 +55,7 @@ export async function POST(request) {
       const send = (o) => { try { controller.enqueue(enc.encode('data: ' + JSON.stringify(o) + '\n\n')); } catch (e) {} };
       const started = Date.now();
       let done = false;
+      let lastAnswer = '';
 
       // Web tasks: the same browser path the bot uses (Cloudflare Worker session capture),
       // so the app never grows a second implementation.
@@ -127,7 +128,7 @@ export async function POST(request) {
               try {
                 const j = JSON.parse(l.slice(5));
                 const t = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
-                if (t) { acc += t; send({ t }); }
+                if (t) { acc += t; lastAnswer = acc; send({ t }); }
               } catch (e) {}
             }
           }
@@ -139,6 +140,21 @@ export async function POST(request) {
         }
       }
       if (!done) send({ error: true, msg: 'المساعد مش بيرد دلوقتي. جرّب تاني بعد شوية.' });
+      else if (ownerId && !wantsWeb) {
+        // one conversation across surfaces: what was said here is in the bot's memory too
+        try {
+          const mem = await loadMem('tg_' + (process.env.APP_OWNER_TG || '6976413396'));
+          const said = contents[contents.length - 1];
+          const q = (said.parts || []).map((p) => p.text || '').join(' ').trim();
+          const a = lastAnswer;
+          if (q && a) {
+            mem.turns.push({ role: 'user', text: q.slice(0, 4000), ts: Date.now() });
+            mem.turns.push({ role: 'ai', text: String(a).slice(0, 4000), ts: Date.now() });
+            await compact(mem);
+            await saveMem('tg_' + (process.env.APP_OWNER_TG || '6976413396'), mem);
+          }
+        } catch (e) { console.log('mem write', String(e.message || e).slice(0, 120)); }
+      }
       try { controller.close(); } catch (e) {}
     },
   });
