@@ -8,6 +8,7 @@ import { checkAnyToken, getJwks } from '../lib/img.js';
 import { get as blobGet, put as blobPut } from '@vercel/blob';
 import { request as httpsRequest } from 'node:https';
 import { randomBytes } from 'node:crypto';
+import { pushAction } from '../lib/apppush.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -350,6 +351,17 @@ export async function POST(request) {
       return J({ title: String(got.title || '').trim().slice(0, 40), icon: ICONS.includes(got.icon) ? got.icon : '💬' });
     } catch (e) {
       return J({ error: 'name', msg: 'مش قادر أسمّي الثريد دلوقتي.' }, 502);
+    }
+  }
+
+  // Reminders and notes for the phone, on the same function: the free plan allows a fixed number
+  // of serverless functions, so the app talks to one place instead of a new endpoint per feature.
+  if (typeof body.action === 'string' && body.action.startsWith('note-')) {
+    try {
+      const r = await pushAction(subOf, { ...body, action: body.action.slice(5) });
+      return J(r, r.error ? 400 : 200);
+    } catch (e) {
+      return J({ error: 'notes', msg: 'مش قادر أوصل لتذكيراتك دلوقتي.' }, 502);
     }
   }
 

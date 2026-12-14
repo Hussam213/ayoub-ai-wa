@@ -3,7 +3,7 @@
 // only gates triggering the processor; it cannot read user data.
 import { loadStats } from '../lib/stats.js';
 import { readJson, writeJson, buildPlan, cairoParts, cairoDayKey } from '../lib/feats.js';
-import { deliverDue } from './apppush.js';
+import { deliverDue } from '../lib/apppush.js';
 
 const KEY = 'aycron-7f3k9w2xq8h5';
 const GRAPH = 'https://graph.facebook.com/v24.0/';
