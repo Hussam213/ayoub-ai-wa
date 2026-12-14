@@ -328,7 +328,7 @@ export async function POST(request) {
       usedDay: mine.n || 0, usedHour: mine.hn || 0,
       dayCap: role === 'owner' ? FREE.ownerDay : FREE.userDay,
       hourCap: role === 'owner' ? 0 : FREE.userHour,
-      who: maskedEmail(p),
+      who: maskedEmail(payload),
     });
   }
 
