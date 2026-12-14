@@ -111,7 +111,8 @@ export async function POST(request) {
   try { body = await request.json(); } catch { return J({ error: 'bad request' }, 400); }
   const action = String(body.action || '');
   const phone = norm(body.phone);
-  if (!phone) return J({ error: 'phone', msg: 'الرقم مش مفهوم. اكتبه كده: 01012345678 أو +201012345678' }, 400);
+  const needsPhone = action === 'start' || action === 'verify' || action === 'linkstart';
+  if (needsPhone && !phone) return J({ error: 'phone', msg: 'الرقم مش مفهوم. اكتبه كده: 01012345678 أو +201012345678' }, 400);
   // The owner can ask for a code straight to his own chat. Anyone else has to come through
   // a one-time deep link that binds their own Telegram chat to this pending sign-in.
   if (action === 'start' && phone !== OWNER_PHONE()) {
