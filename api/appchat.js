@@ -146,6 +146,26 @@ export async function POST(request) {
   } catch (e) { role = ''; }
   if (!role) return J({ error: 'forbidden', msg: 'الحساب ده مش مسموح له يستخدم المساعد.' }, 403);
 
+  // A short-lived token for the phone's own live voice socket, so the key never leaves the
+  // server and the socket is opened by the app itself.
+  if (body.action === 'livetoken') {
+    const model = typeof body.model === 'string' && /^[\w.\-]+$/.test(body.model) ? body.model : 'gemini-2.5-flash-native-audio-latest';
+    try {
+      const tr = await fetch('https://generativelanguage.googleapis.com/v1alpha/auth_tokens?key=' + encodeURIComponent(key), {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ uses: 1, expireTime: new Date(Date.now() + 30 * 60 * 1000).toISOString(), newSessionExpireTime: new Date(Date.now() + 2 * 60 * 1000).toISOString() }),
+        signal: AbortSignal.timeout(12000),
+      });
+      const tj = await tr.json().catch(() => null);
+      if (!tr.ok || !tj || !tj.name) {
+        return J({ error: 'live-token', msg: 'الوضع اللايف مش متاح دلوقتي.', detail: String((tj && tj.error && tj.error.message) || tr.status).slice(0, 200) }, 502);
+      }
+      return J({ ok: true, token: tj.name, model: 'models/' + model, expiresAt: tj.expireTime || '' });
+    } catch (e) {
+      return J({ error: 'live-token', msg: 'الوضع اللايف مش متاح دلوقتي.', detail: String((e && e.message) || e).slice(0, 200) }, 502);
+    }
+  }
+
   // Does this key actually reach the live streaming voice API? Answered from the server, where
   // the key lives, so nothing about the key leaves it: only what the API said back.
   if (body.action === 'livecheck') {
