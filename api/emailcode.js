@@ -52,15 +52,13 @@ async function sendCode(to, code) {
     const nodemailer = mod.default || mod;
     const port = Number(process.env.SMTP_PORT || 465);
     const tx = nodemailer.createTransport({ host: process.env.SMTP_HOST || 'smtp.gmail.com', port, secure: port === 465, auth: { user, pass } });
+    // Plain text only, no links, code in the subject as well as the body: a brand-new sender
+    // with no domain gets sorted into spam on its HTML and its links, not on its words.
     await tx.sendMail({
       from: '"AYOUB Ai" <' + user + '>',
       to,
-      subject: 'كود الدخول: ' + code,
-      text: 'كود دخول AYOUB Ai: ' + code + '\n\nصالح 10 دقايق ولمرة واحدة. لو مش انت اللي طلبه، اتجاهله واغيّر الباسورد.\n',
-      html: '<div style="font-family:system-ui,Tahoma,sans-serif;direction:rtl;text-align:right">' +
-        '<p style="font-size:15px;margin:0 0 8px">كود دخول AYOUB Ai</p>' +
-        '<p style="font-size:34px;letter-spacing:8px;font-weight:700;margin:0 0 10px">' + code + '</p>' +
-        '<p style="font-size:13px;color:#666;margin:0">صالح 10 دقايق ولمرة واحدة.</p></div>',
+      subject: 'AYOUB Ai - كود الدخول ' + code,
+      text: 'كود الدخول ' + code + '\n\nصالح 10 دقايق، ولمرة واحدة.\nلو مش انت اللي طلبت الكود، اتجاهله.',
     });
     return { ok: true };
   } catch (e) {
@@ -85,8 +83,13 @@ export async function POST(request) {
       const mins = Math.max(1, Math.ceil((winStart + 3600e3 - now) / 60000));
       return J({ error: 'too-many', msg: 'طلبت كود كتير على الإيميل ده. استنى ' + mins + ' دقيقة وجرّب تاني، وبص في الـ Spam كمان — أول كام رسالة من مرسل جديد بتروح هناك.' }, 429);
     }
+    // Pressing the button again within a minute must not send a second mail and must not
+    // invalidate the code that is already out: the person keeps one mail and one valid code.
+    if (prev && prev.h && prev.exp > now && prev.lastAt && now - prev.lastAt < 60000) {
+      return J({ ok: true, sent: true, reused: true, ttl: Math.round((prev.exp - now) / 1000), tries: MAX_TRIES });
+    }
     const code = String(randomInt(100000, 1000000));
-    const rec = { h: codeHash(email, code), exp: now + TTL_MS, tries: 0, winStart, sent: sent + 1 };
+    const rec = { h: codeHash(email, code), exp: now + TTL_MS, tries: 0, winStart, sent: sent + 1, lastAt: now };
     await wr(recKey(email), rec);
     const r = await sendCode(email, code);
     if (!r.ok) {
