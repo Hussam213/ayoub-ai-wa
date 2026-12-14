@@ -85,8 +85,9 @@ export async function POST(request) {
     const r = await sendCode(email, code);
     if (!r.ok) {
       await wr(recKey(email), { ...rec, h: '', exp: 0 });
-      if (r.why === 'no-smtp') return J({ error: 'mail-setup', msg: 'إرسال الإيميلات مش متظبط على السيرفر لسه.' }, 503);
-      return J({ error: 'delivery', msg: 'مش قادر أبعت الكود دلوقتي. جرّب تاني بعد شوية.' }, 502);
+      // Person-facing words only: nobody outside can act on a server setting.
+      if (r.why === 'no-smtp') return J({ error: 'mail-setup', msg: 'الدخول بالإيميل مش شغال دلوقتي. جرّب تاني بعد شوية، أو ادخل بجوجل من المتصفح.' }, 503);
+      return J({ error: 'delivery', msg: 'مش قادر أبعت الكود دلوقتي. اتأكد إن الإيميل مكتوب صح، وجرّب تاني بعد شوية.' }, 502);
     }
     return J({ ok: true, sent: true, ttl: Math.round(TTL_MS / 1000), tries: MAX_TRIES });
   }
