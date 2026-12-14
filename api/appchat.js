@@ -80,6 +80,9 @@ export async function POST(request) {
               } catch (e) {}
             }
           }
+          if (shot && /ماجاتش|مفيش صورة/.test(answer)) {
+            answer = answer.split('\n').filter((l) => !/ماجاتش|مفيش صورة/.test(l)).join('\n').trim();
+          }
           send({ t: answer + note });
           if (shot) send({ shot });
           send({ done: true, web: true, ms: Date.now() - started });
