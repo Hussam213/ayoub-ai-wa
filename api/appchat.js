@@ -240,7 +240,12 @@ export async function POST(request) {
     payload = p || null;
     role = await callerRole(p);
   } catch (e) { role = ''; }
-  if (!role) return J({ error: 'forbidden', msg: 'الحساب ده مش مسموح له يستخدم المساعد.' }, 403);
+  if (!role) {
+    // Two different problems, two different answers: no valid session is the app's cue to ask him
+    // to sign in again, while a verified account that is not allowed is a real refusal.
+    if (!payload) return J({ error: 'auth', msg: 'الجلسة انتهت. سجّل دخول تاني وأنا معاك.' }, 401);
+    return J({ error: 'forbidden', msg: 'الحساب ده مش مسموح له يستخدم المساعد.' }, 403);
+  }
 
   // A short-lived token for the phone's own live voice socket, so the key never leaves the
   // server and the socket is opened by the app itself.
