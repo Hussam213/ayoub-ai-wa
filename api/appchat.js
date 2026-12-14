@@ -49,7 +49,7 @@ async function takeFreeSlot(uid) {
   const me = u && u.day === dk ? u : { day: dk, n: 0, hk, hn: 0 };
   if (me.hk !== hk) { me.hk = hk; me.hn = 0; }
   const all = g && g.day === dk ? g : { day: dk, n: 0 };
-  if (me.hn >= FREE.hour) return { ok: false, msg: 'وصلت لحد الرسايل في الساعة (' + FREE.hour + ' رسالة في الساعة). استنى شوية وجرّب تاني.' };
+  if (me.hn >= FREE.hour) return { ok: false, msg: 'وصلت لحد الرسايل في الساعة (' + FREE.hour + ' رسائل كل ساعة). استنى شوية وجرّب تاني.' };
   if (me.n >= FREE.day) return { ok: false, msg: 'وصلت لحدك اليومي في النسخة المجانية (' + FREE.day + ' رسالة في اليوم). الرسايل هتشتغل تاني بعد نص الليل.' };
   if (all.n >= FREE.all) return { ok: false, msg: 'النسخة المجانية وصلت لحدها النهاردة. جرّب تاني بكرة.' };
   me.n++; me.hn++; all.n++;
