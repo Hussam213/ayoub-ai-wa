@@ -113,10 +113,15 @@ export async function POST(request) {
   const phone = norm(body.phone);
   const needsPhone = action === 'start' || action === 'verify' || action === 'linkstart';
   if (needsPhone && !phone) return J({ error: 'phone', msg: 'الرقم مش مفهوم. اكتبه كده: 01012345678 أو +201012345678' }, 400);
-  // The owner can ask for a code straight to his own chat. Anyone else has to come through
-  // a one-time deep link that binds their own Telegram chat to this pending sign-in.
+  // Telegram sign-in is retired. Only the owner's own chat can still receive a code, and the
+  // app no longer offers that path; it stays here so his existing session flow keeps working.
   if (action === 'start' && phone !== OWNER_PHONE()) {
-    return J({ error: 'link-required', msg: 'استخدم زر «الدخول من تيليجرام» — الكود بيتبعت للشات اللي هتفتحه انت.' }, 403);
+    return J({ error: 'retired', msg: 'الدخول بقى بالإيميل أو بجوجل.' }, 410);
+  }
+
+  if (action === 'linkstart' || action === 'linkpoll') {
+    // Telegram is no longer a sign-in route. The binding feature has its own endpoint.
+    return J({ error: 'retired', msg: 'الدخول بقى بالإيميل أو بجوجل. تيليجرام بقى للربط بس من الإعدادات.' }, 410);
   }
 
   if (action === 'linkstart') {
