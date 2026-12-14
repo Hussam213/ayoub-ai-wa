@@ -183,7 +183,7 @@ export async function POST(request) {
     if (!last || last.role !== 'user') { last = { role: 'user', parts: [] }; contents.push(last); }
     last.parts.push({ inline_data: { mime_type: audMime, data: aud } });
   }
-  if (!contents.length && body.action !== 'livecheck' && body.action !== 'livetoken') return new Response(JSON.stringify({ error: 'empty' }), { status: 400, headers: CORS });
+  if (!contents.length && !['livecheck', 'livetoken', 'whoami', 'providers'].includes(body.action)) return new Response(JSON.stringify({ error: 'empty' }), { status: 400, headers: CORS });
 
   const img = typeof body.image === 'string' && body.image.length < 4000000 ? body.image.replace(/^data:[^,]*,/, '') : '';
   if (img) {
