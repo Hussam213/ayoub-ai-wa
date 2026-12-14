@@ -1,7 +1,8 @@
 // AYOUB Ai app chat: one assistant for bot, site and app.
-// The app posts its recent turns here and gets the bot's own brain back (same GEMINI_KEY,
-// same system prompt as the Telegram bot), so the web app never needs a key of its own.
-import { ask } from '../lib/brain.js';
+// Streams the reply as it is generated, so the app shows words in about a second instead of
+// waiting for the whole answer. Model order is fastest-healthy first, and every attempt has
+// its own timeout, so one hanging model cannot stall the reply.
+import { SYSTEM } from '../lib/brain.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -9,28 +10,86 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Cache-Control': 'no-store',
 };
-const J = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: Object.assign({ 'content-type': 'application/json' }, CORS) });
+const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
+const ATTEMPT_MS = 9000;
 
 export async function OPTIONS() { return new Response(null, { status: 204, headers: CORS }); }
 
+const bad = (globalThis.__appBad = globalThis.__appBad || {});
+
 export async function POST(request) {
   let body = {};
-  try { body = await request.json(); } catch { return J({ error: 'bad request' }, 400); }
+  try { body = await request.json(); } catch { return new Response(JSON.stringify({ error: 'bad request' }), { status: 400, headers: CORS }); }
+
   const raw = Array.isArray(body.messages) ? body.messages : [];
-  const history = raw
-    .filter((m) => m && typeof m.text === 'string' && m.text.trim())
-    .slice(-24)
-    .map((m) => ({ role: m.role === 'user' ? 'user' : 'ai', text: String(m.text).slice(0, 8000) }));
-  if (!history.length) return J({ error: 'empty', msg: 'مفيش رسالة.' }, 400);
-
-  const img = typeof body.image === 'string' && body.image.length < 4000000
-    ? { mime: body.imageMime || 'image/jpeg', data: body.image.replace(/^data:[^,]*,/, '') }
-    : null;
-
-  try {
-    const text = await ask(history, img, '', '');
-    return J({ ok: true, text });
-  } catch (e) {
-    return J({ error: 'model', msg: 'المساعد مش بيرد دلوقتي. جرّب تاني بعد شوية.', detail: String(e.message || e).slice(0, 120) }, 502);
+  const contents = [];
+  for (const m of raw.slice(-24)) {
+    const text = typeof m.text === 'string' ? m.text.trim() : '';
+    if (!text) continue;
+    contents.push({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: text.slice(0, 8000) }] });
   }
+  if (!contents.length) return new Response(JSON.stringify({ error: 'empty' }), { status: 400, headers: CORS });
+
+  const img = typeof body.image === 'string' && body.image.length < 4000000 ? body.image.replace(/^data:[^,]*,/, '') : '';
+  if (img) {
+    const last = contents[contents.length - 1];
+    if (last && last.role === 'user') last.parts.push({ inline_data: { mime_type: body.imageMime || 'image/jpeg', data: img } });
+  }
+
+  const key = process.env.GEMINI_KEY;
+  const enc = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (o) => { try { controller.enqueue(enc.encode('data: ' + JSON.stringify(o) + '\n\n')); } catch (e) {} };
+      const started = Date.now();
+      let done = false;
+      for (const model of MODELS) {
+        if ((bad[model] || 0) > Date.now()) continue;
+        const ac = new AbortController();
+        const timer = setTimeout(() => ac.abort(), ATTEMPT_MS);
+        try {
+          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents }),
+            signal: ac.signal,
+          });
+          if (!r.ok || !r.body) {
+            if (r.status === 429) bad[model] = Date.now() + 10 * 60 * 1000;
+            clearTimeout(timer);
+            continue;
+          }
+          const reader = r.body.getReader();
+          const dec = new TextDecoder();
+          let buf = '', acc = '';
+          while (true) {
+            const { done: d, value } = await reader.read();
+            if (d) break;
+            buf += dec.decode(value, { stream: true });
+            const lines = buf.split('\n');
+            buf = lines.pop() || '';
+            for (const l of lines) {
+              if (!l.startsWith('data:')) continue;
+              try {
+                const j = JSON.parse(l.slice(5));
+                const t = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+                if (t) { acc += t; send({ t }); }
+              } catch (e) {}
+            }
+          }
+          clearTimeout(timer);
+          if (acc.trim()) { send({ done: true, model, ms: Date.now() - started }); done = true; break; }
+        } catch (e) {
+          clearTimeout(timer);
+          bad[model] = Date.now() + 120000;
+        }
+      }
+      if (!done) send({ error: true, msg: 'المساعد مش بيرد دلوقتي. جرّب تاني بعد شوية.' });
+      try { controller.close(); } catch (e) {}
+    },
+  });
+
+  return new Response(stream, {
+    headers: Object.assign({ 'content-type': 'text/event-stream; charset=utf-8' }, CORS),
+  });
 }
