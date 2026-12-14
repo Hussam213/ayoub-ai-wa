@@ -3,6 +3,7 @@
 // only gates triggering the processor; it cannot read user data.
 import { loadStats } from '../lib/stats.js';
 import { readJson, writeJson, buildPlan, cairoParts, cairoDayKey } from '../lib/feats.js';
+import { deliverDue } from './apppush.js';
 
 const KEY = 'aycron-7f3k9w2xq8h5';
 const GRAPH = 'https://graph.facebook.com/v24.0/';
@@ -33,7 +34,7 @@ export async function GET(request) {
   const u = new URL(request.url);
   if (u.searchParams.get('key') !== KEY) return new Response('forbidden', { status: 403 });
   const t0 = Date.now();
-  const out = { reminders: 0, plans: 0, errors: 0 };
+  const out = { reminders: 0, plans: 0, errors: 0, push: 0 };
   const budget = () => Date.now() - t0 < 22000;
 
   // 1) due reminders
@@ -78,5 +79,14 @@ export async function GET(request) {
     }
   } catch (e) { out.errors++; console.error('cron plans', String(e.message || e).slice(0, 150)); }
 
-  return new Response(JSON.stringify(out), { status: 200, headers: { 'content-type': 'application/json' } });
+    // App notifications: reminders and assistant notes that are due, pushed to the phone.
+  try {
+    const d = await deliverDue();
+    out.push = d.sent || 0;
+    out.pushFailed = d.failed || 0;
+    out.pushSkipped = d.skipped || 0;
+    out.pushReady = !!d.push;
+  } catch (e) { out.errors++; console.log('apppush', String((e && e.message) || e).slice(0, 140)); }
+
+return new Response(JSON.stringify(out), { status: 200, headers: { 'content-type': 'application/json' } });
     }
