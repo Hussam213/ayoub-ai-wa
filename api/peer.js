@@ -1,4 +1,4 @@
-// Trusted Network: consent between two AYOUB Ai accounts.
+// Trusted Network: consent between two أيبو accounts.
 // Rules the server enforces, not the app:
 //  - nothing is shared until the other side accepts a request;
 //  - a phone number never leaves the server (identity is a random public id);
@@ -67,7 +67,7 @@ async function whoami(uid) {
   let r = await rd(k);
   if (!r) {
     const id = newId();
-    r = { id, uid, name: 'مستخدم AYOUB Ai', at: now() };
+    r = { id, uid, name: 'مستخدم أيبو', at: now() };
     await wr(k, r);
     await wr('peer/id/' + id + '.json', { id, uid, name: r.name, at: r.at });
   }
@@ -170,7 +170,7 @@ export async function POST(request) {
     if (action === 'requests' || action === 'connections') {
       const all = await each('peer/myconn/' + me.id + '/', (v) => v);
       const want = action === 'requests' ? (c) => c.state === 'pending' && c.dir === 'in' : (c) => c.state === 'accepted';
-      return J({ ok: true, list: all.filter(want).sort((x, y) => (y.at || 0) - (x.at || 0)).map((c) => ({ id: c.other, name: c.name || 'مستخدم AYOUB Ai', at: c.at })) });
+      return J({ ok: true, list: all.filter(want).sort((x, y) => (y.at || 0) - (x.at || 0)).map((c) => ({ id: c.other, name: c.name || 'مستخدم أيبو', at: c.at })) });
     }
 
     if (action === 'accept' || action === 'decline' || action === 'remove') {

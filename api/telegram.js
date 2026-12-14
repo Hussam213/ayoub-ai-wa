@@ -1,4 +1,4 @@
-// Ayoub Ai Telegram webhook - same brain (memory, images, links, stats) as the WhatsApp bot. Free serverless function.
+// أيبو Telegram webhook - same brain (memory, images, links, stats) as the WhatsApp bot. Free serverless function.
 import { loadMem, saveMem, compact, ask, liteText } from '../lib/brain.js';
 import { webIntent, webTask, loginLink, vaultList, vaultDelete, vaultIntent, siteKeyOf, noLink, vaultIntentGuard, rememberLink, recentLink, gateTail } from '../lib/web.js';
 import { recordUse } from '../lib/stats.js';
@@ -9,7 +9,7 @@ import { imageIntent, generateImage, qualityRequest, generateQuality, tgSendPhot
 
 const SITE = 'https://hussam213.github.io/ayoub-ai/app/';
 const WA_LINK = 'https://wa.me/201124076875';
-const BUTTONS = { inline_keyboard: [[{ text: '🌐 موقع Ayoub Ai', url: SITE }], [{ text: '💬 بوت واتساب', url: WA_LINK }]] };
+const BUTTONS = { inline_keyboard: [[{ text: '🌐 موقع أيبو', url: SITE }], [{ text: '💬 بوت واتساب', url: WA_LINK }]] };
 // slash command aliases -> the Arabic commands the shared feature router understands
 const SLASH = [
   [/^\/(?:plan|myplan)$/i, () => 'خطتي'],
@@ -130,9 +130,9 @@ export async function GET(request) {
   if (u.searchParams.get('setup') === 'profile') {
     const site = 'https://hussam213.github.io/ayoub-ai/app/';
     const out = {};
-    out.name = await call('setMyName', { name: 'Ayoub Ai' });
+    out.name = await call('setMyName', { name: 'أيبو' });
     out.about = await call('setMyShortDescription', { short_description: 'مساعدك الذكي المجاني من HUSSAM AYOUB - ' + site });
-    out.desc = await call('setMyDescription', { description: 'Ayoub Ai مساعد ذكاء اصطناعي مجاني من تطوير HUSSAM AYOUB. اسألني في أي حاجة، أو ابعتلي صورة أو رابط وأنا أشرحه.\n\nالموقع: ' + site });
+    out.desc = await call('setMyDescription', { description: 'أيبو مساعد ذكاء اصطناعي مجاني من تطوير HUSSAM AYOUB. اسألني في أي حاجة، أو ابعتلي صورة أو رابط وأنا أشرحه.\n\nالموقع: ' + site });
     try {
       const fd = new FormData();
       fd.append('photo', JSON.stringify({ type: 'static', photo: 'attach://logo' }));
@@ -156,7 +156,7 @@ export async function GET(request) {
     const out = await call('setWebhook', { url: 'https://' + (request.headers.get('host') || 'ayoub-ai-wa.vercel.app') + '/api/telegram', secret_token: secretOf(), allowed_updates: ['message', 'my_chat_member'], drop_pending_updates: true });
     return new Response(out, { status: 200, headers: { 'content-type': 'application/json' } });
   }
-  return new Response('Ayoub Ai Telegram webhook is running', { status: 200 });
+  return new Response('أيبو Telegram webhook is running', { status: 200 });
 }
 
 export async function POST(request) {
@@ -359,7 +359,7 @@ export async function POST(request) {
       } catch (e) { console.error('tg invite', String(e.message || e).slice(0, 150)); }
     }
     if (/^\/start\b/i.test(raw0) || (grp && /^\/help\b/i.test(raw0))) {
-      await send(chat, 'أهلًا! أنا Ayoub Ai، مساعد ذكاء اصطناعي مجاني من تطوير HUSSAM AYOUB. ' + (grp ? 'في الجروب انده عليا بـ @' + me.username + ' أو اعمل ريبلاي على رسالتي أو اكتب /ask وسؤالك. ' : 'اسألني في أي حاجة أو ابعتلي صورة أو رابط. ') + 'لو عايزني أنسى محادثاتنا القديمة اكتب "امسح ذاكرتي". ولقايمة المميزات (خطة مذاكرة، اختبارات، تذكيرات) اكتب /commands.', replyTo, BUTTONS);
+      await send(chat, 'أهلًا! أنا أيبو، مساعد ذكاء اصطناعي مجاني من تطوير HUSSAM AYOUB. ' + (grp ? 'في الجروب انده عليا بـ @' + me.username + ' أو اعمل ريبلاي على رسالتي أو اكتب /ask وسؤالك. ' : 'اسألني في أي حاجة أو ابعتلي صورة أو رابط. ') + 'لو عايزني أنسى محادثاتنا القديمة اكتب "امسح ذاكرتي". ولقايمة المميزات (خطة مذاكرة، اختبارات، تذكيرات) اكتب /commands.', replyTo, BUTTONS);
       await stat(); return new Response('ok', { status: 200 });
     }
     const rp = m.reply_to_message;
@@ -535,7 +535,7 @@ export async function POST(request) {
         await saveMem(key, mem);
       }
     } else {
-      await send(chat, 'أنا Ayoub Ai. بفهم الرسائل النصية والصور بس، ابعتلي سؤالك كتابة أو صورة.', replyTo);
+      await send(chat, 'أنا أيبو. بفهم الرسائل النصية والصور بس، ابعتلي سؤالك كتابة أو صورة.', replyTo);
     }
     await stat();
   } catch (e) { console.error(e); }

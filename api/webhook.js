@@ -1,4 +1,4 @@
-// Ayoub Ai WhatsApp webhook (Meta WhatsApp Cloud API) - free serverless function
+// أيبو WhatsApp webhook (Meta WhatsApp Cloud API) - free serverless function
 import { loadMem, saveMem, compact, ask, liteText, WA_NOTE } from '../lib/brain.js';
 import { recordUse } from '../lib/stats.js';
 import { handleCommand, loadPrefs, savePrefs, PERSONAS, cairoDayKey, ADMIN_PHONE } from '../lib/feats.js';
@@ -57,7 +57,7 @@ export async function GET(request) {
   if (u.searchParams.get('hub.mode') === 'subscribe' && u.searchParams.get('hub.verify_token') === process.env.VERIFY_TOKEN) {
     return new Response(u.searchParams.get('hub.challenge') || '', { status: 200 });
   }
-  if (!u.searchParams.get('hub.mode')) return new Response('Ayoub Ai WhatsApp webhook is running', { status: 200 });
+  if (!u.searchParams.get('hub.mode')) return new Response('أيبو WhatsApp webhook is running', { status: 200 });
   return new Response('forbidden', { status: 403 });
 }
 
@@ -215,7 +215,7 @@ export async function POST(request) {
           const today = cairoDayKey();
           if (!failed && prefs.promoDay !== today) {
             prefs.promoDay = today;
-            reply += '\n\n📌 عايز مميزات أكتر؟ جرّب موقع Ayoub Ai: ' + SITE + '\nولو عجبك البوت ابعت رابط دعوتك لأصحابك (اكتب "دعواتي") وافتح شخصيات VIP 👑';
+            reply += '\n\n📌 عايز مميزات أكتر؟ جرّب موقع أيبو: ' + SITE + '\nولو عجبك البوت ابعت رابط دعوتك لأصحابك (اكتب "دعواتي") وافتح شخصيات VIP 👑';
             await savePrefs(mkey, prefs);
           }
           if (!failed) { await send(from, reply, pid, toUid); sentAlready = true; }
@@ -227,7 +227,7 @@ export async function POST(request) {
           await compact(mem);
           await saveMem(mkey, mem);
         } else {
-          reply = 'أنا Ayoub Ai. لسه بفهم الرسائل النصية بس، ابعتلي سؤالك كتابة.';
+          reply = 'أنا أيبو. لسه بفهم الرسائل النصية بس، ابعتلي سؤالك كتابة.';
         }
         if (!sentAlready) await send(from, reply, pid, toUid);
         await recordUse(statKey, c0.profile?.name, phone || c0.wa_id || '', uid, Date.now());
