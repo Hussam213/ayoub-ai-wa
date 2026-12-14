@@ -34,6 +34,12 @@ async function callerRole(p) {
   const mail = String(p.email || '').toLowerCase();
   const phone = String(p.phone_number || p.phone || '').replace(/\D/g, '');
   if (mail === OWNER_MAIL || phone === OWNER_PHONE) return 'owner';
+  // He can also arrive through the email-code route, which mints an opaque account for his
+  // address. Recognise that account as him, or he would be locked out of his own assistant.
+  try {
+    const { acctEmailFor } = await import('./emailcode.js');
+    if (mail && mail === acctEmailFor(OWNER_MAIL)) return 'owner';
+  } catch (e) {}
   // A real sign-in path only: the app mints p<digits>@app.ayoub.ai accounts.
   if (!/@app\.ayoub\.ai$/.test(mail)) return '';
   const me = await blobJson('peer/uid/' + String(p.sub) + '.json');

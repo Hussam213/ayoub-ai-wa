@@ -36,6 +36,12 @@ export async function POST(request) {
     const mail = String((p && p.email) || '').toLowerCase();
     const phone = String((p && (p.phone_number || p.phone)) || '').replace(/\D/g, '');
     ok = mail === 'ayophussam21@gmail.com' || phone === '201032240733';
+    if (!ok && mail) {
+      try {
+        const { acctEmailFor } = await import('./emailcode.js');
+        ok = mail === acctEmailFor('ayophussam21@gmail.com');
+      } catch (e) {}
+    }
     if (!ok && p && p.sub) {
       // A bound account reads the memory of the chat it bound, nothing else.
       const rec = await boundChat(String(p.sub));

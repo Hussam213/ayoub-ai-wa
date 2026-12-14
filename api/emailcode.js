@@ -27,6 +27,7 @@ const codeHash = (email, code) => createHash('sha256').update(email + ':' + code
 // The app account behind an email: an opaque Firebase address plus a password derived on the
 // server, the same way the phone flow works. The person never sees either.
 const acctEmail = (email) => 'e' + createHmac('sha256', SECRET()).update('em:' + email).digest('hex').slice(0, 24) + '@app.ayoub.ai';
+export const acctEmailFor = (email) => acctEmail(String(email || '').trim().toLowerCase());
 const acctPass = (email) => 'ay' + createHmac('sha256', SECRET()).update('pw:em:' + email).digest('hex').slice(0, 30);
 
 async function rd(key) {
