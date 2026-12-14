@@ -5,6 +5,7 @@
 import { SYSTEM, loadMem, saveMem, compact } from '../lib/brain.js';
 import { webIntent, webTask } from '../lib/web.js';
 import { checkAnyToken, getJwks } from '../lib/img.js';
+import { get as blobGet } from '@vercel/blob';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -14,6 +15,34 @@ const CORS = {
 };
 const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
 const ATTEMPT_MS = 9000;
+
+
+// Only the owner, and accounts he has actually connected with, may spend the assistant.
+// The client gate is not trusted: this runs before any model call.
+const OWNER_MAIL = 'ayophussam21@gmail.com';
+const OWNER_PHONE = '201032240733';
+const pairKey = (a, b) => [a, b].sort().join('_');
+async function blobJson(k) {
+  try {
+    const r = await blobGet(k, { access: 'private', useCache: false });
+    if (!r || r.statusCode !== 200) return null;
+    return JSON.parse(await new Response(r.stream).text());
+  } catch { return null; }
+}
+async function callerRole(p) {
+  if (!p || !p.sub) return '';
+  const mail = String(p.email || '').toLowerCase();
+  const phone = String(p.phone_number || p.phone || '').replace(/\D/g, '');
+  if (mail === OWNER_MAIL || phone === OWNER_PHONE) return 'owner';
+  // A real sign-in path only: the app mints p<digits>@app.ayoub.ai accounts.
+  if (!/@app\.ayoub\.ai$/.test(mail)) return '';
+  const me = await blobJson('peer/uid/' + String(p.sub) + '.json');
+  const owner = await blobJson('peer/owner.json');
+  if (!me || !me.id || !owner || !owner.id || me.id === owner.id) return '';
+  const c = await blobJson('peer/conn/' + pairKey(me.id, owner.id) + '.json');
+  return c && c.state === 'accepted' ? 'peer' : '';
+}
+const J = (o, s2) => new Response(JSON.stringify(o), { status: s2 || 200, headers: Object.assign({ 'content-type': 'application/json' }, CORS) });
 
 export async function OPTIONS() { return new Response(null, { status: 204, headers: CORS }); }
 
@@ -40,15 +69,14 @@ export async function POST(request) {
 
   const key = process.env.GEMINI_KEY;
   let ownerId = '';
+  let role = '';
   try {
     const tok = typeof body.token === 'string' ? body.token : '';
-    if (tok) {
-      const p = checkAnyToken(tok, await getJwks());
-      const mail = String((p && p.email) || '').toLowerCase();
-      const phone = String((p && (p.phone_number || p.phone)) || '').replace(/\D/g, '');
-      if (mail === 'ayophussam21@gmail.com' || phone === '201032240733') ownerId = process.env.APP_OWNER_ID || '201032240733';
-    }
-  } catch (e) {}
+    const p = tok ? checkAnyToken(tok, await getJwks()) : null;
+    role = await callerRole(p);
+  } catch (e) { role = ''; }
+  if (!role) return J({ error: 'forbidden', msg: 'الحساب ده مش مسموح له يستخدم المساعد.' }, 403);
+  if (role === 'owner') ownerId = process.env.APP_OWNER_ID || '201032240733';
   const enc = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {

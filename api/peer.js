@@ -95,6 +95,14 @@ export async function POST(request) {
     const me = await whoami(uid);
 
     if (action === 'me') {
+      // Remember which public id belongs to the owner, so the assistant endpoint can tell
+      // an invited account from a stranger.
+      const mail = String(p.email || '').toLowerCase();
+      const phone = String(p.phone_number || p.phone || '').replace(/\D/g, '');
+      if (mail === 'ayophussam21@gmail.com' || phone === '201032240733') {
+        const cur = await rd('peer/owner.json');
+        if (!cur || cur.id !== me.id) await wr('peer/owner.json', { id: me.id, at: now() });
+      }
       const conns = await each('peer/myconn/' + me.id + '/', (v) => v);
       return J({ ok: true, id: me.id, name: me.name, pending: conns.filter((c) => c.state === 'pending' && c.dir === 'in').length, accepted: conns.filter((c) => c.state === 'accepted').length });
     }
