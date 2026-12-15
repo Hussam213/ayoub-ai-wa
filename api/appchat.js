@@ -372,7 +372,7 @@ export async function POST(request) {
     const me = (await blobJson('rate/app/' + dk + '/' + String(subOf).replace(/[^A-Za-z0-9_-]/g, '') + '.json')) || {};
     const mine = me.day === dk ? me : {};
     return J({
-      ok: true, role, build: 'p4',
+      ok: true, role, build: 'p5',
       usedDay: mine.n || 0, usedHour: mine.hn || 0,
       dayCap: role === 'owner' ? 0 : FREE.userDay,
       hourCap: role === 'owner' ? 0 : FREE.userHour,
@@ -490,7 +490,7 @@ export async function POST(request) {
           }
           const reader = r.body.getReader();
           const dec = new TextDecoder();
-          let buf = '', acc = '';
+          let buf = '', acc = '', finish = '';
           while (true) {
             const { done: d, value } = await reader.read();
             if (d) break;
@@ -501,13 +501,24 @@ export async function POST(request) {
               if (!l.startsWith('data:')) continue;
               try {
                 const j = JSON.parse(l.slice(5));
+                const fr = j.candidates?.[0]?.finishReason;
+                if (fr) finish = fr;
                 const t = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
                 if (t) { acc += t; lastAnswer = acc; send({ t }); }
               } catch (e) {}
             }
           }
           clearTimeout(timer);
-          if (acc.trim()) { send({ done: true, model, ms: Date.now() - started }); done = true; break; }
+          if (acc.trim()) {
+            // A reply that stopped on a limit or a filter is not a finished answer. Say so in the
+            // same breath instead of leaving him with half a sentence and no explanation.
+            if (finish && finish !== 'STOP' && finish !== 'FINISH_REASON_UNSPECIFIED') {
+              send({ t: '\n\n(الرد اتقطع قبل ما يخلص. جرّب تسأل تاني، أو قسّم السؤال على رسالتين.)' });
+            }
+            send({ done: true, model, ms: Date.now() - started });
+            done = true;
+            break;
+          }
         } catch (e) {
           clearTimeout(timer);
           bad[model] = Date.now() + 120000;
