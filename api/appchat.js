@@ -201,7 +201,7 @@ export async function OPTIONS() { return new Response(null, { status: 204, heade
 
 // Which build is answering. A deploy can be checked from outside with one request, instead of
 // trusting that a push reached production.
-const BUILD = 'answer-text-1';
+const BUILD = 'answer-text-2';
 export async function GET() { return J({ ok: true, build: BUILD }); }
 
 const bad = (globalThis.__appBad = globalThis.__appBad || {});
@@ -452,7 +452,9 @@ export async function POST(request) {
                 const ir = await fetch('https://image.thum.io/get/width/1200/crop/1600/' + m[0], { signal: AbortSignal.timeout(25000) });
                 if (ir.ok) {
                   const buf = Buffer.from(await ir.arrayBuffer());
-                  if (buf.length > 2000) { shot = buf.toString('base64'); note = '\n\n(الصورة دي من غير تسجيل دخولك، مش من جلستك.)'; }
+                  // One plain sentence, not a bracketed note: a picture that is not from his
+                  // own session is a fact about the result, and he has to know it.
+                  if (buf.length > 2000) { shot = buf.toString('base64'); note = 'الصورة دي من غير حسابك.'; }
                 }
               } catch (e) {}
             }
@@ -465,10 +467,10 @@ export async function POST(request) {
           }
           // A reply that was nothing but scaffolding still has to say something real.
           if (!answer) answer = shot ? 'فتحت الصفحة وأهي صورتها.' : 'فتحت الصفحة ومفيش فيها نص يتقرأ.';
+          if (note) answer += (answer ? '\n\n' : '') + note;
           send({ t: answer });
-          // How it went and which session it ran in are status facts, not answer text.
+          // How it went and which session it ran in is a status fact, not answer text.
           if (r && r.status) send({ status: String(r.status).slice(0, 200) });
-          if (note) send({ status: note.replace(/^\n+/, '').trim() });
           if (shot) send({ shot });
           send({ done: true, web: true, ms: Date.now() - started });
           done = true;
