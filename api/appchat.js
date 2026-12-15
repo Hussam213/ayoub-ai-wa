@@ -202,7 +202,7 @@ export async function OPTIONS() { return new Response(null, { status: 204, heade
 
 // Which build is answering. A deploy can be checked from outside with one request, instead of
 // trusting that a push reached production.
-const BUILD = 'agent-1';
+const BUILD = 'agent-2';
 export async function GET() { return J({ ok: true, build: BUILD }); }
 
 const bad = (globalThis.__appBad = globalThis.__appBad || {});
@@ -273,8 +273,12 @@ export async function POST(request) {
       + 'لو الطلب خلص، أو مستحيل (تسجيل دخول بجوجل، كود تحقق، دفع)، ردّ act=finish و say فيها النتيجة في سطر واحد قصير بالمصري. '
       + 'لو الخطوة اللي فاتت فشلت، اختار طريقة تانية من العناصر الموجودة. ماتكررش نفس الخطوة الفاشلة.';
     const user = 'طلب المستخدم: ' + goal + '\n\nحالة الصفحة دلوقتي:\n' + state
-      + (trace.length ? '\n\nالخطوات اللي اتعملت:\n' + trace.join('\n') : '');
-    for (const model of MODELS) {
+      + (body.memory ? '\n\nاللي اشتغل قبل كده على الموقع ده (استخدمه لو ينفع):\n' + String(body.memory).slice(0, 700) : '')
+      + (trace.length ? '\n\nالخطوات اللي اتعملت:\n' + trace.join('\n') : '')
+      + (body.shot ? '\n\nوفي صورة للصفحة دلوقتي مع الرسالة دي.' : '');
+    // The strongest free model first: this is the loop that has to reason, not the fast chat path.
+    const ACT_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+    for (const model of ACT_MODELS) {
       if ((bad[model] || 0) > Date.now()) continue;
       try {
         const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
@@ -282,7 +286,7 @@ export async function POST(request) {
           headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: sys }] },
-            contents: [{ role: 'user', parts: [{ text: user }] }],
+            contents: [{ role: 'user', parts: (body.shot ? [{ text: user }, { inline_data: { mime_type: 'image/jpeg', data: String(body.shot).replace(/^data:[^,]*,/, '').slice(0, 3000000) } }] : [{ text: user }]) }],
             generationConfig: { temperature: 0.15, responseMimeType: 'application/json' },
           }),
           signal: AbortSignal.timeout(20000),
