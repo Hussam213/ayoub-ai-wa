@@ -202,7 +202,7 @@ export async function OPTIONS() { return new Response(null, { status: 204, heade
 
 // Which build is answering. A deploy can be checked from outside with one request, instead of
 // trusting that a push reached production.
-const BUILD = 'answer-text-6';
+const BUILD = 'agent-1';
 export async function GET() { return J({ ok: true, build: BUILD }); }
 
 const bad = (globalThis.__appBad = globalThis.__appBad || {});
@@ -258,6 +258,46 @@ export async function POST(request) {
     // to sign in again, while a verified account that is not allowed is a real refusal.
     if (!payload) return J({ error: 'auth', msg: 'الجلسة انتهت. سجّل دخول تاني وأنا معاك.' }, 401);
     return J({ error: 'forbidden', msg: 'الحساب ده مش مسموح له يستخدم المساعد.' }, 403);
+  }
+
+  // One action for the browser loop: the app sends the page state, the model answers one JSON
+  // object and nothing else. The app performs it and comes back with the new state.
+  if (body.action === 'act') {
+    const goal = String(body.goal || '').slice(0, 900);
+    const state = String(body.state || '').slice(0, 6000);
+    const trace = Array.isArray(body.trace) ? body.trace.slice(-8).map((x) => String(x).slice(0, 220)) : [];
+    const sys = 'أنت بتتحكم في متصفح جوه تطبيق أندرويد، وبتنفّذ طلب المستخدم خطوة واحدة كل مرة. '
+      + 'ردّك كائن JSON واحد بس، من غير أي كلام قبله أو بعده، بالشكل: '
+      + '{"act":"click|type|press|scroll|open|back|wait|finish","label":"نص العنصر زي ما هو في الصفحة","field":"اسم الخانة","value":"اللي يتكتب","url":"لينك لو act=open","word":"كلمة تستنى ظهورها","why":"سبب الخطوة في نص سطر","say":"النتيجة للمستخدم لو act=finish"}. '
+      + 'اختار من العناصر اللي في حالة الصفحة بس، وبالنص اللي فيها بالظبط. '
+      + 'لو الطلب خلص، أو مستحيل (تسجيل دخول بجوجل، كود تحقق، دفع)، ردّ act=finish و say فيها النتيجة في سطر واحد قصير بالمصري. '
+      + 'لو الخطوة اللي فاتت فشلت، اختار طريقة تانية من العناصر الموجودة. ماتكررش نفس الخطوة الفاشلة.';
+    const user = 'طلب المستخدم: ' + goal + '\n\nحالة الصفحة دلوقتي:\n' + state
+      + (trace.length ? '\n\nالخطوات اللي اتعملت:\n' + trace.join('\n') : '');
+    for (const model of MODELS) {
+      if ((bad[model] || 0) > Date.now()) continue;
+      try {
+        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sys }] },
+            contents: [{ role: 'user', parts: [{ text: user }] }],
+            generationConfig: { temperature: 0.15, responseMimeType: 'application/json' },
+          }),
+          signal: AbortSignal.timeout(20000),
+        });
+        if (!r.ok) { if (r.status === 429) bad[model] = Date.now() + 10 * 60 * 1000; continue; }
+        const j = await r.json().catch(() => null);
+        const txt = ((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map((p) => p.text || '').join('');
+        const m = /\{[\s\S]*\}/.exec(txt || '');
+        if (!m) continue;
+        const act = JSON.parse(m[0]);
+        if (!act || typeof act !== 'object' || !act.act) continue;
+        return J({ act });
+      } catch (e) { bad[model] = Date.now() + 60000; }
+    }
+    return J({ error: 'act', msg: 'مش قادر أكمّل دلوقتي.' }, 502);
   }
 
   // A short-lived token for the phone's own live voice socket, so the key never leaves the
