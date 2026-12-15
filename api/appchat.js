@@ -201,7 +201,7 @@ export async function OPTIONS() { return new Response(null, { status: 204, heade
 
 // Which build is answering. A deploy can be checked from outside with one request, instead of
 // trusting that a push reached production.
-const BUILD = 'answer-text-3';
+const BUILD = 'answer-text-4';
 export async function GET() { return J({ ok: true, build: BUILD }); }
 
 const bad = (globalThis.__appBad = globalThis.__appBad || {});
@@ -452,9 +452,9 @@ export async function POST(request) {
                 const ir = await fetch('https://image.thum.io/get/width/1200/crop/1600/' + m[0], { signal: AbortSignal.timeout(25000) });
                 if (ir.ok) {
                   const buf = Buffer.from(await ir.arrayBuffer());
-                  // One plain sentence, not a bracketed note: a picture that is not from his
-                  // own session is a fact about the result, and he has to know it.
-                  if (buf.length > 2000) { shot = buf.toString('base64'); note = 'الصورة دي من غير حسابك.'; }
+                  // The picture itself is the answer. No sentence about where it came from:
+                  // he asked to see the page, not to read how it was captured.
+                  if (buf.length > 2000) { shot = buf.toString('base64'); }
                 }
               } catch (e) {}
             }
