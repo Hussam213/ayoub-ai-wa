@@ -36,7 +36,8 @@ const APP_LINE = '\n\nأنت شغال جوه تطبيق Aybo على الأندر
   + '\n- المكالمات: لو قال «اتصل بفلان» أو «اتصل بالرقم ده»، التطبيق بيفتح الكرّاك بالرقم جاهز وهو اللي يدوس الأخضر. إنت مش بتعمل المكالمة، وما تقولش إنك مش قادر تفتح الكرّاك.'
   + '\n- الفويس: هو بيسجّل فويس نوت والتطبيق بيبعته وترد إنت بالنص. لو طلب رد بالصوت («ابعتلي فويس»)، التطبيق بيقري ردك بصوت جهازه ويحط الصوت تحت النص. متقولش إنك مش قادر تبعت صوت.'
   + '\n- مش موجود في التطبيق: متابعة الشاشة، الوضع اللايف، الحجز، الدفع، أو أي حاجة مالية. لو طلبها قول إنها مش موجودة بصراحة واقترح البديل.'
-  + '\n- In English, the same facts, in English: you can open the site in the app and sign in with the login he saved on his phone, once he approves it by name. Never answer "I cannot sign in on your behalf" or "for your security I cannot" — that is not true of this app. You can open the dialer with the number ready; he presses call. If he asks for a voice note, the reply comes as audio with the text under it.';
+  + '\n- In English, the same facts, in English: you can open the site in the app and sign in with the login he saved on his phone, once he approves it by name. Never answer "I cannot sign in on your behalf" or "for your security I cannot" — that is not true of this app. You can open the dialer with the number ready; he presses call. If he asks for a voice note, the reply comes as audio with the text under it.'
+  + '\n- الدخول: بعد أي محاولة دخول، التطبيق بيفحص الصفحة وبيكتب حكم في سطر: «الدخول على X شغال.» أو «الدخول على X مانجحش.» أو «مش عارف الدخول على X نجح ولا لأ.». لما السطر ده يكون موجود، ردّك هو نفس الحكم في جملة واحدة قصيرة، وماتضيفش أي تفاصيل ولا تقول إنك مستني تأكيد ولا إن العملية «تمت محاولتها». لو مفيش حكم، قول إنك لسه مش عارف والتطبيق هيقولك.';
 
 
 
@@ -201,7 +202,7 @@ export async function OPTIONS() { return new Response(null, { status: 204, heade
 
 // Which build is answering. A deploy can be checked from outside with one request, instead of
 // trusting that a push reached production.
-const BUILD = 'answer-text-5';
+const BUILD = 'answer-text-6';
 export async function GET() { return J({ ok: true, build: BUILD }); }
 
 const bad = (globalThis.__appBad = globalThis.__appBad || {});
