@@ -194,3 +194,27 @@ global daily counter and stats. All of those arrive without a person's token, so
 Free-tier ceiling, from the call paths: ~110 reads and ~250 writes per active user per day, of
 which ~240 writes are the app saving a streaming answer every 600ms. Reads allow ~450 daily active
 users, writes ~80. Saving the answer once at the end would move that to ~400.
+
+## Dec 15, 2026 - the reply text carries the result only
+
+What was wrong: the answer stream carried the app's own scaffolding. `lib/web.js` put a status
+line in front of every web answer (`🌐 نفّذت الخطوات على …`, `🔐 دخلت بجلستك المحفوظة على …`), the
+prompt asked the model to open with "قول عملت إيه بالظبط" so it narrated steps ("جاري الضغط على زر
+ابدأ…"), `api/appchat.js` appended "(الصورة دي من غير تسجيل دخولك…)" to the answer text, and a
+step error was appended as "(ملاحظة: خطوة ماكملتش: …)". The app stripped some of it as a net; the
+leak kept coming back in new wordings.
+
+Now:
+- `lib/text.js` decides by shape what is an annotation: a line opening with a status glyph, a
+  gerund progress line (`جاري…`, `بدوس على…`, `بسجّل الدخول…`), first-person step narration
+  (`دوست على…`), an announcement of the picture (`دي صورة…`), a bracketed side note, a
+  `[من التطبيق` fact line. `Cleaner` does the same while streaming, holding the unfinished line
+  so half a status line can never reach the bubble.
+- `api/appchat.js` streams through `Cleaner`, cleans the final text before it is stored as the
+  answer, and sends what happened as a separate `status` frame instead of inside `t`.
+- `lib/web.js` returns `{answer, status, stepError}` with the answer holding only the result.
+- The system prompt now forbids writing a line that describes work in progress.
+- The app's own strip stays in place as a second layer.
+
+`test/answer-text.mjs` runs the real `api/appchat.js` handler against a stubbed model stream that
+opens with the exact old lines, and asserts the reply text contains none of them.

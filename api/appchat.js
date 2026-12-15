@@ -10,6 +10,7 @@ import { request as httpsRequest } from 'node:https';
 import { randomBytes } from 'node:crypto';
 import { pushAction } from '../lib/apppush.js';
 import { liveContext } from '../lib/live.js';
+import { cleanAnswer, Cleaner } from '../lib/text.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -197,6 +198,11 @@ const maskedEmail = (p) => {
 const J = (o, s2) => new Response(JSON.stringify(o), { status: s2 || 200, headers: Object.assign({ 'content-type': 'application/json' }, CORS) });
 
 export async function OPTIONS() { return new Response(null, { status: 204, headers: CORS }); }
+
+// Which build is answering. A deploy can be checked from outside with one request, instead of
+// trusting that a push reached production.
+const BUILD = 'answer-text-1';
+export async function GET() { return J({ ok: true, build: BUILD }); }
 
 const bad = (globalThis.__appBad = globalThis.__appBad || {});
 
@@ -451,13 +457,18 @@ export async function POST(request) {
               } catch (e) {}
             }
           }
-          answer = answer.replace(/[\[（(]\s*صورة[^\]）)]*[\]）)]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+          answer = cleanAnswer(answer);
           if (shot && /مش فاهم|ماجاتش|مفيش صورة|مافتحتش|مش قادر/.test(answer)) {
             answer = 'فتحت اللينك وأهي صورة الصفحة.';
           } else if (shot && /ماجاتش|مفيش صورة/.test(answer)) {
             answer = answer.split('\n').filter((l) => !/ماجاتش|مفيش صورة/.test(l)).join('\n').trim();
           }
-          send({ t: answer + note });
+          // A reply that was nothing but scaffolding still has to say something real.
+          if (!answer) answer = shot ? 'فتحت الصفحة وأهي صورتها.' : 'فتحت الصفحة ومفيش فيها نص يتقرأ.';
+          send({ t: answer });
+          // How it went and which session it ran in are status facts, not answer text.
+          if (r && r.status) send({ status: String(r.status).slice(0, 200) });
+          if (note) send({ status: note.replace(/^\n+/, '').trim() });
           if (shot) send({ shot });
           send({ done: true, web: true, ms: Date.now() - started });
           done = true;
@@ -493,7 +504,8 @@ export async function POST(request) {
           }
           const reader = r.body.getReader();
           const dec = new TextDecoder();
-          let buf = '', acc = '', finish = '';
+          let buf = '', acc = '', finish = '', shown = '';
+          const cleaner = new Cleaner();
           while (true) {
             const { done: d, value } = await reader.read();
             if (d) break;
@@ -507,16 +519,25 @@ export async function POST(request) {
                 const fr = j.candidates?.[0]?.finishReason;
                 if (fr) finish = fr;
                 const t = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
-                if (t) { acc += t; lastAnswer = acc; send({ t }); }
+                if (t) {
+                  acc += t;
+                  // Never stream a status line into the bubble: the cleaner holds the
+                  // unfinished line, so "جاري…" can never reach him half-written.
+                  const out = cleaner.push(t);
+                  if (out) { shown += out; send({ t: out }); }
+                }
               } catch (e) {}
             }
           }
           clearTimeout(timer);
           if (acc.trim()) {
+            const rest = cleaner.end();
+            if (rest) { shown += rest; send({ t: rest }); }
+            lastAnswer = cleanAnswer(acc);
             // A reply that stopped on a limit or a filter is not a finished answer. Say so in the
             // same breath instead of leaving him with half a sentence and no explanation.
             if (finish && finish !== 'STOP' && finish !== 'FINISH_REASON_UNSPECIFIED') {
-              send({ t: '\n\n(الرد اتقطع قبل ما يخلص. جرّب تسأل تاني، أو قسّم السؤال على رسالتين.)' });
+              send({ t: 'الرد اتقطع قبل ما يخلص. جرّب تسأل تاني، أو قسّم السؤال على رسالتين.' });
             }
             send({ done: true, model, ms: Date.now() - started });
             done = true;
