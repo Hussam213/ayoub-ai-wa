@@ -201,7 +201,7 @@ export async function OPTIONS() { return new Response(null, { status: 204, heade
 
 // Which build is answering. A deploy can be checked from outside with one request, instead of
 // trusting that a push reached production.
-const BUILD = 'answer-text-4';
+const BUILD = 'answer-text-5';
 export async function GET() { return J({ ok: true, build: BUILD }); }
 
 const bad = (globalThis.__appBad = globalThis.__appBad || {});
@@ -436,7 +436,9 @@ export async function POST(request) {
       // Web tasks: the same browser path the bot uses (Cloudflare Worker session capture),
       // so the app never grows a second implementation.
       const lastText = (contents[contents.length - 1]?.parts || []).map((p) => p.text || '').join(' ');
-      const wantsWeb = webIntent(lastText) || (/https?:\/\//i.test(lastText) && /(افتح|ادخل|دوس|اكتب|ابحث|سكرين|screenshot|open)/i.test(lastText));
+      // The app already opened the page and acted on it (body.paged). A second browser run here
+      // would answer from a different page and post its own picture into his chat.
+      const wantsWeb = !body.paged && (webIntent(lastText) || (/https?:\/\//i.test(lastText) && /(افتح|ادخل|دوس|اكتب|ابحث|سكرين|screenshot|open)/i.test(lastText)));
       if (wantsWeb) {
         try {
           const r = await webTask(lastText, ownerId ? { id: ownerId } : '');
