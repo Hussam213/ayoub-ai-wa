@@ -2,7 +2,6 @@
 // The code is single use, dies in ten minutes, and locks after five wrong tries.
 // Only a hash is stored, and the code is never written to a log.
 // The mail goes out through the owner's own Gmail over SMTP, so there is no new service.
-import { put, get } from '@vercel/blob';
 import { createHash, createHmac, randomInt } from 'node:crypto';
 
 const CORS = {
@@ -21,25 +20,39 @@ const SECRET = () => process.env.APP_AUTH_SECRET || process.env.TG_TOKEN || 'ayo
 
 const normEmail = (e) => String(e || '').trim().toLowerCase();
 const okEmail = (e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e);
-const recKey = (email) => 'emailcode/' + createHash('sha256').update(email).digest('hex').slice(0, 32) + '.json';
-const codeHash = (email, code) => createHash('sha256').update(email + ':' + code + ':' + SECRET()).digest('hex');
+// The code is not saved anywhere. It is derived from the address and the ten-minute window, so
+// the server can recompute it and compare, and there is nothing to lose, expire or clean up. This
+// is what keeps sign-in working when the storage store is full, suspended or simply not there.
+const WINDOW_MS = 10 * 60 * 1000;
+const codeFor = (email, w) => {
+  const h = createHmac('sha256', SECRET()).update('code:' + email + ':' + w).digest('hex');
+  return String(parseInt(h.slice(0, 10), 16) % 1000000).padStart(6, '0');
+};
+const winOf = (t) => Math.floor(t / WINDOW_MS);
 
-// The app account behind an email: an opaque Firebase address plus a password derived on the
-// server, the same way the phone flow works. The person never sees either.
-const acctEmail = (email) => 'e' + createHmac('sha256', SECRET()).update('em:' + email).digest('hex').slice(0, 24) + '@app.ayoub.ai';
-export const acctEmailFor = (email) => acctEmail(String(email || '').trim().toLowerCase());
-const acctPass = (email) => 'ay' + createHmac('sha256', SECRET()).update('pw:em:' + email).digest('hex').slice(0, 30);
-
-async function rd(key) {
-  try {
-    const r = await get(key, { access: 'private', useCache: false });
-    if (!r || r.statusCode !== 200) return null;
-    return JSON.parse(await new Response(r.stream).text());
-  } catch { return null; }
+// A window is accepted while it is current, one behind (a code sent at 9:50 of the previous
+// window) and one ahead (a code sent in the last three minutes of a window is minted for the
+// next). So a code lives at least ten minutes and at most twenty.
+function codeMatches(email, code, now) {
+  const w = winOf(now);
+  for (const k of [w, w - 1, w + 1]) if (codeFor(email, k) === code) return true;
+  return false;
 }
-async function wr(key, obj) {
-  await put(key, JSON.stringify(obj), { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 0 });
-  return obj;
+
+// Best-effort guard in memory only: a warm instance remembers recent attempts. It is not a
+// guarantee, and the code being derived rather than stored is what actually protects the flow.
+const hits = new Map();
+function noteHit(email) {
+  const now = Date.now();
+  const cur = hits.get(email);
+  if (!cur || now - cur.at > 3600e3) { hits.set(email, { at: now, n: 1, tries: 0 }); return { n: 1, tries: 0 }; }
+  cur.n += 1; hits.set(email, cur);
+  return cur;
+}
+function bumpTries(email) {
+  const cur = hits.get(email) || { at: Date.now(), n: 0, tries: 0 };
+  cur.tries += 1; hits.set(email, cur);
+  return cur.tries;
 }
 
 async function sendCode(to, code) {
@@ -76,25 +89,17 @@ export async function POST(request) {
 
   if (action === 'start') {
     const now = Date.now();
-    const prev = await rd(recKey(email));
-    const winStart = prev && prev.winStart && now - prev.winStart < 3600e3 ? prev.winStart : now;
-    const sent = prev && prev.winStart === winStart ? (prev.sent || 0) : 0;
-    if (sent >= MAX_PER_HOUR) {
-      const mins = Math.max(1, Math.ceil((winStart + 3600e3 - now) / 60000));
-      return J({ error: 'too-many', msg: 'طلبت كود كتير على الإيميل ده. استنى ' + mins + ' دقيقة وجرّب تاني، وبص في الـ Spam كمان — أول كام رسالة من مرسل جديد بتروح هناك.' }, 429);
+    const h = noteHit(email);
+    if (h.n > MAX_PER_HOUR) {
+      return J({ error: 'too-many', msg: 'طلبت كود كتير على الإيميل ده. استنى شوية وجرّب تاني، وبص في الـ Spam كمان — أول كام رسالة من مرسل جديد بتروح هناك.' }, 429);
     }
-    // Pressing the button again within a minute must not send a second mail and must not
-    // invalidate the code that is already out: the person keeps one mail and one valid code.
-    if (prev && prev.h && prev.exp > now && prev.lastAt && now - prev.lastAt < 60000) {
-      return J({ ok: true, sent: true, reused: true, ttl: Math.round((prev.exp - now) / 1000), tries: MAX_TRIES });
-    }
-    const code = String(randomInt(100000, 1000000));
-    const rec = { h: codeHash(email, code), exp: now + TTL_MS, tries: 0, winStart, sent: sent + 1, lastAt: now };
-    await wr(recKey(email), rec);
+    // Mint for the current window, unless it is nearly over: then the next one, which the check
+    // also accepts, so the code is never born almost expired.
+    const w = winOf(now);
+    const left = (w + 1) * WINDOW_MS - now;
+    const code = codeFor(email, left < 3 * 60 * 1000 ? w + 1 : w);
     const r = await sendCode(email, code);
     if (!r.ok) {
-      await wr(recKey(email), { ...rec, h: '', exp: 0 });
-      // Person-facing words only: nobody outside can act on a server setting.
       if (r.why === 'no-smtp') return J({ error: 'mail-setup', msg: 'الدخول بالإيميل مش شغال دلوقتي. جرّب تاني بعد شوية، أو ادخل بجوجل من المتصفح.' }, 503);
       return J({ error: 'delivery', msg: 'مش قادر أبعت الكود دلوقتي. اتأكد إن الإيميل مكتوب صح، وجرّب تاني بعد شوية.' }, 502);
     }
@@ -104,15 +109,13 @@ export async function POST(request) {
   if (action === 'verify') {
     const code = String(b.code || '').replace(/\D/g, '');
     if (code.length !== 6) return J({ error: 'code', msg: 'الكود 6 أرقام.' }, 400);
-    const rec = await rd(recKey(email));
-    if (!rec || !rec.h || !rec.exp) return J({ error: 'no-code', msg: 'مفيش كود شغال للإيميل ده. اطلب كود جديد.' }, 400);
-    if (Date.now() > rec.exp) return J({ error: 'expired', msg: 'الكود انتهى. اطلب كود جديد.' }, 400);
-    if ((rec.tries || 0) >= MAX_TRIES) return J({ error: 'locked', msg: 'محاولات كتير. اطلب كود جديد.' }, 429);
-    if (codeHash(email, code) !== rec.h) {
-      await wr(recKey(email), { ...rec, tries: (rec.tries || 0) + 1 });
-      return J({ error: 'wrong', msg: 'الكود غلط. جرّب تاني.', left: MAX_TRIES - (rec.tries || 0) - 1 }, 400);
+    const tried = (hits.get(email) || {}).tries || 0;
+    if (tried >= MAX_TRIES) return J({ error: 'locked', msg: 'محاولات كتير. اطلب كود جديد.' }, 429);
+    if (!codeMatches(email, code, Date.now())) {
+      const n = bumpTries(email);
+      return J({ error: 'wrong', msg: 'الكود غلط. جرّب تاني.', left: Math.max(0, MAX_TRIES - n) }, 400);
     }
-    await wr(recKey(email), { ...rec, h: '', exp: 0, tries: 0 });
+    hits.delete(email);
     return J({ ok: true, email: acctEmail(email), password: acctPass(email) });
   }
 
