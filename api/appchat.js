@@ -372,7 +372,7 @@ export async function POST(request) {
     const me = (await blobJson('rate/app/' + dk + '/' + String(subOf).replace(/[^A-Za-z0-9_-]/g, '') + '.json')) || {};
     const mine = me.day === dk ? me : {};
     return J({
-      ok: true, role, build: 'p2',
+      ok: true, role, build: 'p3',
       usedDay: mine.n || 0, usedHour: mine.hn || 0,
       dayCap: role === 'owner' ? 0 : FREE.userDay,
       hourCap: role === 'owner' ? 0 : FREE.userHour,
