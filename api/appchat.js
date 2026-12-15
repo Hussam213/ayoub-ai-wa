@@ -201,7 +201,7 @@ export async function OPTIONS() { return new Response(null, { status: 204, heade
 
 // Which build is answering. A deploy can be checked from outside with one request, instead of
 // trusting that a push reached production.
-const BUILD = 'answer-text-2';
+const BUILD = 'answer-text-3';
 export async function GET() { return J({ ok: true, build: BUILD }); }
 
 const bad = (globalThis.__appBad = globalThis.__appBad || {});
