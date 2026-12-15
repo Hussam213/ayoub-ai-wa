@@ -156,3 +156,21 @@ one-time claim code and could also be re-pointed by a code derived from the bot 
   writes whether the record is missing or points at another id, so he can repair a stale record and
   nobody else can take it over. Every other account is refused and nothing is written. Changing the
   owner is a code change plus a deploy, on purpose.
+
+## Storage outage, 15 Dec 2026 (overnight)
+
+Vercel's free Blob store hit 100% of its monthly "Blob Advanced Requests" at 02:20 UTC and Vercel
+suspended it. Every `put`/`get` then failed with "This store has been suspended."
+
+What was done:
+- Sign-in by email no longer touches the store at all. The six-digit code is derived from the
+  address and a ten-minute window (`codeFor` in `api/emailcode.js`), so it can be recomputed at
+  verify time. The account password derivation is unchanged, so existing accounts keep working.
+  Verified end to end: start 200, verify 200, Firebase sign-in 200, wrong code 400 with tries left.
+- `note-add` now reports a failed write instead of confirming a reminder that was not saved, and
+  `note-due` has a `diag` sibling that returns the store's own error word.
+- Reminders were never dependent on the store: the app schedules them as alarms on the phone.
+
+Still broken while the store is suspended: Telegram linking, Trusted Network (peer), the bot's
+long-term memory (`lib/brain.js`), server-side app history (`api/apphistory.js`), rate limits and
+stats. The app's own chat history is Firestore and is unaffected.
