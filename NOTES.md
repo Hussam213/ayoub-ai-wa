@@ -174,3 +174,23 @@ What was done:
 Still broken while the store is suspended: Telegram linking, Trusted Network (peer), the bot's
 long-term memory (`lib/brain.js`), server-side app history (`api/apphistory.js`), rate limits and
 stats. The app's own chat history is Firestore and is unaffected.
+
+## Storage moved to Firestore (15 Dec, morning)
+
+The Blob store is still suspended, so the small server records moved into the person's own
+Firestore document, using their own ID token (no service-account key):
+- `lib/store.js` reads and writes one JSON string field (`srvNotes`, and room for more) on
+  `users/<uid>/chats/app`. Only the chat document and its `messages` subcollection are writable
+  with a user token, which is why everything small goes in a field.
+- `lib/apppush.js` uses it; `deliverDue` (the cron) has no user token, so it now only reports.
+- The owner is not counted for rate limits at all (no counter write per message).
+- Sign-in codes remain derived, not stored.
+
+Still blob-dependent and therefore down while the store is suspended: Telegram link state, the
+Telegram bot's memory (`lib/brain.js`), the server-side history copy (`api/apphistory.js`), the
+global daily counter and stats. All of those arrive without a person's token, so Firestore rules
+(owned by his account) cannot be satisfied for them.
+
+Free-tier ceiling, from the call paths: ~110 reads and ~250 writes per active user per day, of
+which ~240 writes are the app saving a streaming answer every 600ms. Reads allow ~450 daily active
+users, writes ~80. Saving the answer once at the end would move that to ~400.
