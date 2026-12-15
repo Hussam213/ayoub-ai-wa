@@ -85,6 +85,9 @@ async function takeFreeSlot(uid, role) {
   const owner = role === 'owner';
   const uk = 'rate/app/' + dk + '/' + String(uid).replace(/[^A-Za-z0-9_-]/g, '') + '.json';
   const gk = 'rate/app/' + dk + '/_all.json';
+  // The owner has no ceiling, so nothing is counted for him: a counter write on every message
+  // would be the single most expensive thing this app does, for a number he never sees.
+  if (owner) return { ok: true, unlimited: true };
   const [u, g] = await Promise.all([blobJson(uk), blobJson(gk)]);
   const me = u && u.day === dk ? u : { day: dk, n: 0, hk, hn: 0 };
   if (me.hk !== hk) { me.hk = hk; me.hn = 0; }
@@ -372,7 +375,7 @@ export async function POST(request) {
     const me = (await blobJson('rate/app/' + dk + '/' + String(subOf).replace(/[^A-Za-z0-9_-]/g, '') + '.json')) || {};
     const mine = me.day === dk ? me : {};
     return J({
-      ok: true, role, build: 'p7',
+      ok: true, role, build: 'p8',
       usedDay: mine.n || 0, usedHour: mine.hn || 0,
       dayCap: role === 'owner' ? 0 : FREE.userDay,
       hourCap: role === 'owner' ? 0 : FREE.userHour,
