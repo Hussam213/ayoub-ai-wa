@@ -20,6 +20,13 @@ const SECRET = () => process.env.APP_AUTH_SECRET || process.env.TG_TOKEN || 'ayo
 
 const normEmail = (e) => String(e || '').trim().toLowerCase();
 const okEmail = (e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e);
+// The app account behind an email: an opaque Firebase address plus a password derived on the
+// server, the same way the phone flow works. The person never sees either. The derivation is
+// unchanged from the stored-code days, so every account that exists keeps working.
+const acctEmail = (email) => 'e' + createHmac('sha256', SECRET()).update('em:' + email).digest('hex').slice(0, 24) + '@app.ayoub.ai';
+export const acctEmailFor = (email) => acctEmail(String(email || '').trim().toLowerCase());
+const acctPass = (email) => 'ay' + createHmac('sha256', SECRET()).update('pw:em:' + email).digest('hex').slice(0, 30);
+
 // The code is not saved anywhere. It is derived from the address and the ten-minute window, so
 // the server can recompute it and compare, and there is nothing to lose, expire or clean up. This
 // is what keeps sign-in working when the storage store is full, suspended or simply not there.
