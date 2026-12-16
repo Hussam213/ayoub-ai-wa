@@ -515,6 +515,9 @@ export async function POST(request) {
           // A reply that was nothing but scaffolding still has to say something real.
           if (!answer) answer = shot ? 'فتحت الصفحة وأهي صورتها.' : 'فتحت الصفحة ومفيش فيها نص يتقرأ.';
           if (note) answer += (answer ? '\n\n' : '') + note;
+          // The page it just read travels with the answer, so the app keeps holding it and the
+          // next «شايف إيه قدامك» is answered from this page instead of from nothing.
+          if (r && (r.url || r.text)) send({ page: { url: String(r.url || ''), title: String(r.title || ''), text: String(r.text || '').slice(0, 4000) } });
           send({ t: answer });
           // How it went and which session it ran in is a status fact, not answer text.
           if (r && r.status) send({ status: String(r.status).slice(0, 200) });
