@@ -73,6 +73,29 @@ const page = (url, title, text, els) => ({ url, title, text, els, shot: '', trac
 }
 
 let fail = 0;
+// 5. A coordinate click is what the model chooses now: it must reach the browser as x,y, and the
+//    element list it decided from must carry the coordinates it used.
+{
+  const calls = [];
+  let seen = null;
+  const decisions = [
+    { done: false, a: 'clickxy', x: 640, y: 749 },
+    { done: true, say: 'فتحت صفحة الأمثلة.' }
+  ];
+  const run = async (url, steps) => {
+    calls.push(steps.length ? 'act:' + JSON.stringify(steps[0]) : 'read');
+    if (!steps.length) return { ...page(url, 'Example Domain', 'This domain is for use in examples.', [{ i: 0, t: 'Learn more', tag: 'a', x: 640, y: 749 }]), viewport: { w: 1280, h: 800 } };
+    return page('https://www.iana.org/help/example-domains', 'Example Domains', 'Example Domains', []);
+  };
+  let n = 0;
+  const decide = async (goal, obs) => { seen = obs; return decisions[n++]; };
+  const out = await webLoop('https://example.org', 'افتح صفحة الأمثلة', 'u1', 3, { run, decide });
+  check('a coordinate click reaches the browser as x,y', calls[1] === 'act:{"a":"clickxy","x":640,"y":749}', JSON.stringify(calls));
+  check('the decision sees the coordinates of each element', !!(seen && seen.els[0] && seen.els[0].x === 640 && seen.els[0].y === 749), JSON.stringify(seen && seen.els));
+  check('the decision sees the page size', !!(seen && seen.viewport && seen.viewport.w === 1280), JSON.stringify(seen && seen.viewport));
+  check('it still stops when the model says done', out && out.steps === 1, JSON.stringify(out));
+}
+
 for (const [n, ok, extra] of cases) {
   if (ok) console.log('PASS', n);
   else { fail++; console.log('FAIL', n, extra || ''); }
