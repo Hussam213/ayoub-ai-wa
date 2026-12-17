@@ -6,6 +6,19 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    env:
+      CRON_KEY: ${{ secrets.CRON_KEY }}
     steps:
+      - name: check the scheduler key without sending anything
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/check.json -w '%{http_code}' -H "x-cron-key: $CRON_KEY" 'https://ayoub-ai-wa.vercel.app/api/cron?check=1')
+          echo "auth check HTTP $code: $(cat /tmp/check.json)"
+          [ "$code" = "200" ]
       - name: run bot scheduler
-        run: curl -fsS -m 60 'https://ayoub-ai-wa.vercel.app/api/cron?key=aycron-7f3k9w2xq8h5' || true
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/run.json -w '%{http_code}' -H "x-cron-key: $CRON_KEY" 'https://ayoub-ai-wa.vercel.app/api/cron')
+          echo "scheduler HTTP $code"
+          head -c 400 /tmp/run.json || true
+          [ "$code" = "200" ]
