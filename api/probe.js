@@ -14,27 +14,13 @@ export default async function handler(req, res) {
   try { if (typeof body === 'string') body = JSON.parse(body); } catch (e) { body = {}; }
   const url = String((body && body.url) || '').trim();
   if (!/^https?:\/\/[^\s]+$/i.test(url)) return res.status(200).json({ ok: false, error: 'اكتب رابط كامل يبدأ بـ https://' });
-  // The same window, but with up to four steps run first: this is how a click is proved to work
-  // from the outside instead of being assumed. Only the fields the browser understands get through.
-  const steps = (Array.isArray(body && body.steps) ? body.steps : []).slice(0, 4).map((s) => {
-    const o = {};
-    const a = String((s && s.a) || '');
-    if (['click', 'type', 'press', 'wait', 'scroll'].indexOf(a) < 0) return null;
-    o.a = a;
-    if (s.txt != null) o.txt = String(s.txt).slice(0, 200);
-    if (s.sel != null) o.sel = String(s.sel).slice(0, 200);
-    if (s.ph != null) o.ph = String(s.ph).slice(0, 100);
-    if (s.lbl != null) o.lbl = String(s.lbl).slice(0, 100);
-    if (s.ms != null) o.ms = Math.max(200, Math.min(6000, Number(s.ms) || 1000));
-    return o;
-  }).filter(Boolean);
   const started = Date.now();
   try {
     const r = await fetch(VAULT_BASE + '/probe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-bot-key': key },
       signal: AbortSignal.timeout(60000),
-      body: JSON.stringify({ url, steps }),
+      body: JSON.stringify({ url, steps: [] }),
     });
     const j = await r.json().catch(() => null);
     if (!j) return res.status(200).json({ ok: false, error: 'the browser gave no answer', ms: Date.now() - started });
