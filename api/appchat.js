@@ -19,7 +19,18 @@ const CORS = {
   'Cache-Control': 'no-store',
 };
 const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
-const ATTEMPT_MS = 9000;
+// One attempt gets 25 seconds: a four-paragraph answer takes about ten, a long one can take
+// twenty, and the old 9-second cut is what chopped replies mid-sentence. The whole model phase
+// stays inside 45 seconds so the stream always closes with its last frame before the platform
+// closes the function instead.
+const ATTEMPT_MS = 25000;
+const TURN_BUDGET_MS = 45000;
+const CUT_LINE = 'الرد اتقطع قبل ما يخلص. جرّب تسأل تاني، أو قسّم السؤال على رسالتين.';
+// Groq speaks the OpenAI shape, so its models are a list and nothing else changes.
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+const GROQ_VOICE = GROQ_MODELS;
+const groqKey = () => String(process.env.GROQ_API_KEY || '').trim();
 
 // What the app can really do about sending to a person. The model used to answer that it cannot
 // send anything, which was true of the model and false of the app around it.
@@ -206,6 +217,110 @@ const BUILD = 'agent-2';
 export async function GET() { return J({ ok: true, build: BUILD }); }
 
 const bad = (globalThis.__appBad = globalThis.__appBad || {});
+
+
+// ---- one contract per provider --------------------------------------------
+// run(model, sysText, contents, send, acc, signal) streams the answer into `send` and returns
+// { text, finish }. Anything it throws means "this provider did not answer", and the turn moves
+// on. No provider name ever leaves this file: the person sees words, not plumbing.
+
+// Gemini's contents are {role, parts:[{text}|{inline_data}]}; the OpenAI-shaped providers take
+// plain messages and their free tier takes no pictures, so an image turn stays on Gemini.
+function asMessages(sysText, contents) {
+  const out = [{ role: 'system', content: sysText }];
+  for (const c of contents) {
+    const parts = c.parts || [];
+    if (parts.some((p) => p.inline_data)) return null;
+    const text = parts.map((p) => p.text || '').join('').trim();
+    if (text) out.push({ role: c.role === 'model' ? 'assistant' : 'user', content: text });
+  }
+  return out;
+}
+
+async function geminiRun(model, sysText, contents, send, acc, signal, key) {
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: sysText }] }, contents }),
+    signal,
+  });
+  if (!r.ok || !r.body) throw new Error('gemini ' + r.status);
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '', finish = '';
+  const cleaner = new Cleaner();
+  while (true) {
+    const { done: d, value } = await reader.read();
+    if (d) break;
+    buf += dec.decode(value, { stream: true });
+    const ls = buf.split('\n');
+    buf = ls.pop() || '';
+    for (const l of ls) {
+      if (!l.startsWith('data:')) continue;
+      try {
+        const j = JSON.parse(l.slice(5));
+        const fr = j.candidates?.[0]?.finishReason;
+        if (fr) finish = fr;
+        const t = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+        if (t) {
+          acc.text += t;
+          // Never stream a status line into the bubble: the cleaner holds the unfinished line,
+          // so "جاري…" can never reach him half-written.
+          const out = cleaner.push(t);
+          if (out) send({ t: out });
+        }
+      } catch (e) {}
+    }
+  }
+  const rest = cleaner.end();
+  if (rest) send({ t: rest });
+  return { text: acc.text, finish };
+}
+
+async function groqRun(model, sysText, contents, send, acc, signal) {
+  const key = groqKey();
+  if (!key) throw new Error('no key');
+  const messages = asMessages(sysText, contents);
+  if (!messages) throw new Error('pictures stay on gemini');
+  const r = await fetch(GROQ_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+    body: JSON.stringify({ model, messages, stream: true, temperature: 0.7, max_tokens: 1400 }),
+    signal,
+  });
+  if (!r.ok || !r.body) throw new Error('groq ' + r.status);
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '', finish = '';
+  const cleaner = new Cleaner();
+  while (true) {
+    const { done: d, value } = await reader.read();
+    if (d) break;
+    buf += dec.decode(value, { stream: true });
+    const ls = buf.split('\n');
+    buf = ls.pop() || '';
+    for (const raw of ls) {
+      const line = raw.trim();
+      if (!line.startsWith('data:')) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === '[DONE]') continue;
+      try {
+        const j = JSON.parse(payload);
+        const ch = (j.choices || [])[0] || {};
+        if (ch.finish_reason) finish = ch.finish_reason;
+        const t = (ch.delta && ch.delta.content) || '';
+        if (t) {
+          acc.text += t;
+          const out = cleaner.push(t);
+          if (out) send({ t: out });
+        }
+      } catch (e) {}
+    }
+  }
+  const rest = cleaner.end();
+  if (rest) send({ t: rest });
+  return { text: acc.text, finish };
+}
 
 export async function POST(request) {
   let body = {};
@@ -537,72 +652,58 @@ export async function POST(request) {
         if (!aud) live = await liveContext(lastText, wantsEnglish ? 'en' : 'ar');
       } catch (e) { console.log('live', String((e && e.message) || e).slice(0, 120)); }
       const sysText = SYSTEM + (body.client === 'app' ? APP_LINE : '') + (aud ? VOICE_LINE : '') + (wantsEnglish ? EN_LINE : '') + (live.block || '');
-      const order = aud ? ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] : MODELS;
-      for (const model of order) {
-        if ((bad[model] || 0) > Date.now()) continue;
-        const ac = new AbortController();
-        const timer = setTimeout(() => ac.abort(), ATTEMPT_MS);
-        try {
-          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-            body: JSON.stringify({ systemInstruction: { parts: [{ text: sysText }] }, contents }),
-            signal: ac.signal,
-          });
-          if (!r.ok || !r.body) {
-            if (r.status === 429) bad[model] = Date.now() + 10 * 60 * 1000;
+      // One reply per turn, from whichever provider answers first. A provider with no key set is
+      // skipped without a word, and the person never learns which one answered: same frames, same
+      // words. A provider that dies before saying anything hands the turn to the next one.
+      const chain = aud
+        ? [['gemini', ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']],
+           ['groq', GROQ_VOICE]]
+        : [['gemini', MODELS], ['groq', GROQ_MODELS]];
+      const acc = { text: '' };
+      for (const [id, models] of chain) {
+        if (done) break;
+        for (const model of models) {
+          if (done) break;
+          const left = TURN_BUDGET_MS - (Date.now() - started);
+          if (left < 5000) break;
+          const tag = id + ':' + model;
+          if ((bad[tag] || 0) > Date.now()) continue;
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), Math.min(ATTEMPT_MS, left));
+          let got = null;
+          try {
+            got = id === 'gemini'
+              ? await geminiRun(model, sysText, contents, send, acc, ac.signal, key)
+              : await groqRun(model, sysText, contents, send, acc, ac.signal);
+          } catch (e) {
             clearTimeout(timer);
+            bad[tag] = Date.now() + 120000;
+            if (acc.text.trim()) {
+              // Half an answer is already on his screen. Switching providers now would print a
+              // second answer under the first, so the turn ends here and says why.
+              lastAnswer = cleanAnswer(acc.text);
+              send({ t: CUT_LINE });
+              send({ done: true, cut: true, ms: Date.now() - started });
+              done = true;
+            }
             continue;
           }
-          const reader = r.body.getReader();
-          const dec = new TextDecoder();
-          let buf = '', acc = '', finish = '', shown = '';
-          const cleaner = new Cleaner();
-          while (true) {
-            const { done: d, value } = await reader.read();
-            if (d) break;
-            buf += dec.decode(value, { stream: true });
-            const lines = buf.split('\n');
-            buf = lines.pop() || '';
-            for (const l of lines) {
-              if (!l.startsWith('data:')) continue;
-              try {
-                const j = JSON.parse(l.slice(5));
-                const fr = j.candidates?.[0]?.finishReason;
-                if (fr) finish = fr;
-                const t = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
-                if (t) {
-                  acc += t;
-                  // Never stream a status line into the bubble: the cleaner holds the
-                  // unfinished line, so "جاري…" can never reach him half-written.
-                  const out = cleaner.push(t);
-                  if (out) { shown += out; send({ t: out }); }
-                }
-              } catch (e) {}
-            }
-          }
           clearTimeout(timer);
-          if (acc.trim()) {
-            const rest = cleaner.end();
-            if (rest) { shown += rest; send({ t: rest }); }
-            lastAnswer = cleanAnswer(acc);
-            // A reply that stopped on a limit or a filter is not a finished answer. Say so in the
-            // same breath instead of leaving him with half a sentence and no explanation.
-            if (finish && finish !== 'STOP' && finish !== 'FINISH_REASON_UNSPECIFIED') {
-              send({ t: 'الرد اتقطع قبل ما يخلص. جرّب تسأل تاني، أو قسّم السؤال على رسالتين.' });
+          const finish = String((got && got.finish) || '');
+          if (acc.text.trim()) {
+            lastAnswer = cleanAnswer(acc.text);
+            // A reply that stopped on a limit or a filter is not a finished answer.
+            if (finish && finish !== 'STOP' && finish !== 'stop' && finish !== 'FINISH_REASON_UNSPECIFIED') {
+              send({ t: CUT_LINE });
             }
             send({ done: true, model, ms: Date.now() - started });
             done = true;
-            break;
           }
-        } catch (e) {
-          clearTimeout(timer);
-          bad[model] = Date.now() + 120000;
         }
       }
       if (!done) {
-        // Every Gemini model refused (a spent free quota, or an outage). Try the other provider
-        // before saying anything about quotas.
+        // Every model refused (a spent free quota, or an outage). Try the last resort, which
+        // needs no key of its own beyond the account that already makes the pictures.
         const alt = await cfAnswer(sysText, contents);
         if (alt) { lastAnswer = alt; send({ t: alt }); send({ done: true, model: 'cloudflare', ms: Date.now() - started }); done = true; }
       }
