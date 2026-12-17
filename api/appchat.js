@@ -24,13 +24,24 @@ const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-l
 // stays inside 45 seconds so the stream always closes with its last frame before the platform
 // closes the function instead.
 const ATTEMPT_MS = 25000;
+const IDLE_MS = 15000;
 const TURN_BUDGET_MS = 45000;
 const CUT_LINE = 'الرد اتقطع قبل ما يخلص. جرّب تسأل تاني، أو قسّم السؤال على رسالتين.';
-// Groq speaks the OpenAI shape, so its models are a list and nothing else changes.
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
-const GROQ_VOICE = GROQ_MODELS;
-const groqKey = () => String(process.env.GROQ_API_KEY || '').trim();
+// Four more providers, all of them speaking the OpenAI shape, so one function reaches them all.
+// A provider with no key in the environment is skipped without a word: the chain works today on
+// Gemini alone, and each of these starts answering the moment its key lands.
+const OPENAI_STYLE = [
+  { id: 'groq', env: 'GROQ_API_KEY', url: 'https://api.groq.com/openai/v1/chat/completions',
+    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'] },
+  { id: 'openrouter', env: 'OPENROUTER_API_KEY', url: 'https://openrouter.ai/api/v1/chat/completions',
+    models: ['deepseek/deepseek-chat-v3-0324:free', 'meta-llama/llama-3.3-70b-instruct:free'],
+    headers: { 'HTTP-Referer': 'https://ayoub-ai-wa.vercel.app', 'X-Title': 'Aybo' } },
+  { id: 'mistral', env: 'MISTRAL_API_KEY', url: 'https://api.mistral.ai/v1/chat/completions',
+    models: ['mistral-small-latest', 'open-mistral-nemo'] },
+  { id: 'cerebras', env: 'CEREBRAS_API_KEY', url: 'https://api.cerebras.ai/v1/chat/completions',
+    models: ['llama-3.3-70b', 'llama3.1-8b'] },
+];
+const keyOf = (name) => String(process.env[name] || '').trim();
 
 // What the app can really do about sending to a person. The model used to answer that it cannot
 // send anything, which was true of the model and false of the app around it.
@@ -277,18 +288,18 @@ async function geminiRun(model, sysText, contents, send, acc, signal, key) {
   return { text: acc.text, finish };
 }
 
-async function groqRun(model, sysText, contents, send, acc, signal) {
-  const key = groqKey();
+async function openAiRun(p, model, sysText, contents, send, acc, signal) {
+  const key = keyOf(p.env);
   if (!key) throw new Error('no key');
   const messages = asMessages(sysText, contents);
   if (!messages) throw new Error('pictures stay on gemini');
-  const r = await fetch(GROQ_URL, {
+  const r = await fetch(p.url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+    headers: Object.assign({ 'content-type': 'application/json', authorization: 'Bearer ' + key }, p.headers || {}),
     body: JSON.stringify({ model, messages, stream: true, temperature: 0.7, max_tokens: 1400 }),
     signal,
   });
-  if (!r.ok || !r.body) throw new Error('groq ' + r.status);
+  if (!r.ok || !r.body) throw new Error(p.id + ' ' + r.status);
   const reader = r.body.getReader();
   const dec = new TextDecoder();
   let buf = '', finish = '';
@@ -655,26 +666,39 @@ export async function POST(request) {
       // One reply per turn, from whichever provider answers first. A provider with no key set is
       // skipped without a word, and the person never learns which one answered: same frames, same
       // words. A provider that dies before saying anything hands the turn to the next one.
-      const chain = aud
-        ? [['gemini', ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']],
-           ['groq', GROQ_VOICE]]
-        : [['gemini', MODELS], ['groq', GROQ_MODELS]];
+      const chain = [];
+      for (const m of (aud ? ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] : MODELS)) {
+        chain.push({ id: 'gemini', model: m });
+      }
+      // Then every provider that has a key, in order. Voice stays on Gemini: the others here take
+      // text, and a spoken turn has audio in it.
+      if (!aud) for (const p of OPENAI_STYLE) for (const m of p.models) chain.push({ id: p.id, model: m, p });
       const acc = { text: '' };
-      for (const [id, models] of chain) {
+      for (const step of chain) {
         if (done) break;
-        for (const model of models) {
-          if (done) break;
+        {
+          const model = step.model;
           const left = TURN_BUDGET_MS - (Date.now() - started);
           if (left < 5000) break;
-          const tag = id + ':' + model;
+          const tag = step.id + ':' + model;
           if ((bad[tag] || 0) > Date.now()) continue;
+          if (step.p && !keyOf(step.p.env)) continue;
           const ac = new AbortController();
-          const timer = setTimeout(() => ac.abort(), Math.min(ATTEMPT_MS, left));
+          // The guard is time-to-first-word and then silence, not total time: a long answer that
+          // keeps talking is never cut for being long, while a provider that hangs is dropped.
+          let timer = null;
+          const arm = (ms) => {
+            if (timer) clearTimeout(timer);
+            const room = TURN_BUDGET_MS - (Date.now() - started);
+            timer = setTimeout(() => ac.abort(), Math.max(4000, Math.min(ms, room)));
+          };
+          arm(ATTEMPT_MS);
+          const sendArm = (o) => { if (o && typeof o.t === 'string') arm(IDLE_MS); send(o); };
           let got = null;
           try {
-            got = id === 'gemini'
-              ? await geminiRun(model, sysText, contents, send, acc, ac.signal, key)
-              : await groqRun(model, sysText, contents, send, acc, ac.signal);
+            got = step.id === 'gemini'
+              ? await geminiRun(model, sysText, contents, sendArm, acc, ac.signal, key)
+              : await openAiRun(step.p, model, sysText, contents, sendArm, acc, ac.signal);
           } catch (e) {
             clearTimeout(timer);
             bad[tag] = Date.now() + 120000;
