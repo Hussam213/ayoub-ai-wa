@@ -21,6 +21,12 @@ export default async function handler(req, res) {
   let payload = null;
   try { payload = token ? checkAnyToken(token, await getJwks()) : null; } catch (e) { payload = null; }
   if (!isOwner(payload)) return res.status(403).json({ ok: false, error: 'forbidden' });
+  // Same pause as the rest of remote account use: this route asks the Worker to open a page, and
+  // whether that page is opened inside the owner's saved profile is not something this repository
+  // can see. Off until the Worker's own boundary is verified.
+  if (process.env.VAULT_REMOTE_ACCOUNT !== '1') {
+    return res.status(200).json({ ok: false, error: 'فتح الصفحات على السيرفر متوقف دلوقتي.' });
+  }
   const key = process.env.VAULT_BOT_KEY;
   if (!key) return res.status(200).json({ ok: false, error: 'the server has no key configured' });
   let body = req.body;
