@@ -2,7 +2,7 @@
 // The sealed records live in the Worker's KV and are never returned by any route; this one only
 // repeats the list the Worker already gives the owner, so the phone and the AI agree on what exists.
 import { checkAnyToken, getJwks } from '../lib/img.js';
-import { vaultList } from '../lib/web.js';
+import { vaultList, vaultDelete } from '../lib/web.js';
 
 // The owner's own account, and nobody else.
 function isOwner(payload) {
@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
   if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false, error: 'GET only' });
+  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false, error: 'GET or POST' });
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   let payload = null;
@@ -22,6 +22,18 @@ export default async function handler(req, res) {
   if (!isOwner(payload)) return res.status(403).json({ ok: false, error: 'forbidden' });
   // The vault is keyed by the owner the server signs in as, not by the Firebase uid.
   const owner = process.env.APP_OWNER_ID || '201032240733';
+  // POST is one thing only: forget a site. Nothing here ever reads a password back.
+  if (req.method === 'POST') {
+    let body = req.body;
+    try { if (typeof body === 'string') body = JSON.parse(body); } catch (e) { body = {}; }
+    const action = String((body && body.action) || '');
+    const site = String((body && body.site) || '').trim();
+    if (action !== 'delete') return res.status(400).json({ ok: false, error: 'unknown action' });
+    if (!site) return res.status(400).json({ ok: false, error: 'site is required' });
+    const del = await vaultDelete(site, owner);
+    if (del && del.ok) return res.status(200).json({ ok: true, site });
+    return res.status(200).json({ ok: false, error: (del && del.err) || 'مش قادر أمسح دلوقتي.' });
+  }
   const v = await vaultList(owner);
   if (v && v.sites) return res.status(200).json({ ok: true, sites: v.sites });
   return res.status(200).json({ ok: false, error: (v && v.err) || 'مش قادر أقرأ الحسابات دلوقتي.' });
