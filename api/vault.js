@@ -43,6 +43,6 @@ export default async function handler(req, res) {
   const v = await vaultList(owner);
   // Names, plus when each was last tried and whether it got in. Still nothing that could open a
   // login: the sealed records never leave the Worker.
-  if (v && v.sites) return res.status(200).json({ ok: true, sites: v.sites, used: v.used || {} });
+  if (v && v.sites) return res.status(200).json({ ok: true, sites: v.sites, used: v.used || {}, users: v.users || {} });
   return res.status(200).json({ ok: false, error: (v && v.err) || 'مش قادر أقرأ الحسابات دلوقتي.' });
 }
