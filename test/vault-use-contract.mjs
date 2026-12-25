@@ -46,6 +46,7 @@ console.log('a refusal is said in his words, never as a success');
   ok('a page with no signed-in control says so', web.loginFailLine('no authenticated control').includes('مردّتش'), web.loginFailLine('no authenticated control'));
   ok('no identity on the page says so', web.loginFailLine('no identity on the page').includes('اسم الحساب'));
   ok('a dead browser is named as the browser', web.loginFailLine('browser failed').includes('المتصفح'));
+  ok('a page with no login form says that, not that the password was refused', web.loginFailLine('no login form').includes('خانة دخول') && !web.loginFailLine('no login form').includes('رفض الباسورد'), web.loginFailLine('no login form'));
   ok('an unknown reason still refuses to claim success', web.loginFailLine('') === 'حاولت أدخل، ومش متأكد إن الدخول نجح.');
   for (const w of ['password field', 'no authenticated control', 'no identity on the page', 'browser failed', '']) {
     const line = web.loginFailLine(w);
