@@ -27,12 +27,15 @@ for (const page of NOT_ASKS) {
   catch (e) { fail++; console.log('FAIL should not ask:', JSON.stringify(page.slice(0, 40))); }
 }
 
-// The line he actually reads names the site, asks for the code, and promises nothing is stored.
+// The line he actually reads names the site, and never invites a code we cannot use: nothing keeps
+// that browser session open between two messages, so it says what he can really do instead.
 const line = web.codeHandoff({ needsCode: web.asksForCode(ASKS[1]), site: 'github.com' }).line;
 assert.match(line, /كود تحقق/);
 assert.match(line, /github\.com/);
-assert.match(line, /مش هيتخزن/);
-pass += 3;
+assert.doesNotMatch(line, /ابعتلي الكود/);
+assert.doesNotMatch(line, /الجلسة مفتوحة/);
+assert.match(line, /سجّل دخول/);
+pass += 5;
 
 // With nothing asked, the handoff stays silent and the login path carries on as before.
 const none = web.codeHandoff({ needsCode: web.asksForCode(NOT_ASKS[0]), site: 'github.com' });
