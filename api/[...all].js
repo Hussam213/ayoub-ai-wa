@@ -26,7 +26,7 @@ function pick(request) {
   return ROUTES[name] || null;
 }
 
-async function run(request) {
+async function run(request, context) {
   const mod = pick(request);
   if (!mod) {
     return new Response(JSON.stringify({ error: 'not found' }), {
@@ -37,10 +37,10 @@ async function run(request) {
   let fn = mod[request.method];
   if (typeof fn !== 'function' && request.method === 'HEAD') fn = mod.GET;
   if (typeof fn !== 'function') return new Response(null, { status: 405 });
-  return fn(request);
+  return fn(request, context);
 }
 
-export async function GET(r) { return run(r); }
-export async function POST(r) { return run(r); }
-export async function PUT(r) { return run(r); }
-export async function OPTIONS(r) { return run(r); }
+export async function GET(r, c) { return run(r, c); }
+export async function POST(r, c) { return run(r, c); }
+export async function PUT(r, c) { return run(r, c); }
+export async function OPTIONS(r, c) { return run(r, c); }
