@@ -49,3 +49,6 @@ console.log('the record says the phone ran it');
 
 if (fail) { console.log(`\n${pass} passed, ${fail} failed`); process.exit(1); }
 console.log(`\n${pass} passed, 0 failed`);
+
+if (fail) { console.log(`\n${pass} passed, ${fail} failed`); process.exit(1); }
+console.log(`\n${pass} passed, 0 failed`);
