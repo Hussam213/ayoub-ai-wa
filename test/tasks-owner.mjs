@@ -55,3 +55,19 @@ console.log('the old single-name comparison is gone from the queue');
 
 if (fail) { console.log(`\n${pass} passed, ${fail} failed`); process.exit(1); }
 console.log(`\n${pass} passed, 0 failed`);
+
+console.log('the tasks screen sees work recorded under either name');
+{
+  const rows = [
+    { id: 'a', who: 'uid-owner-1', status: 'done', at: 3 },
+    { id: 'b', who: '201032240733', status: 'done', at: 2 },
+    { id: 'c', who: 'someone-else', status: 'done', at: 1 },
+  ];
+  const owners = tasks.ownersOf(['201032240733', 'uid-owner-1']);
+  const seen = rows.filter((t) => tasks.mine(t, owners)).map((t) => t.id);
+  ok('both of his records are listed', seen.length === 2 && seen.includes('a') && seen.includes('b'), JSON.stringify(seen));
+  ok('and nobody else\'s', !seen.includes('c'));
+}
+
+if (fail) { console.log(`\n${pass} passed, ${fail} failed`); process.exit(1); }
+console.log(`\n${pass} passed, 0 failed`);
