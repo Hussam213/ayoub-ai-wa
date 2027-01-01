@@ -64,7 +64,7 @@ console.log('a page that really opened gets one short line, never a dump');
 console.log('the address he wrote is opened even when the planner says nothing');
 {
   const src = readFileSync(new URL('../lib/web.js', import.meta.url), 'utf8');
-  ok('the sentence\'s own address is used', src.includes("if (said && wantsOpen(q)) url = said;"));
+  ok('the sentence\'s own address is used', src.includes('if (said) url = said;'));
   ok('a silent writer never dumps the page in chat', src.includes('if (!answer) answer = pageLine(res, page);'));
 }
 
