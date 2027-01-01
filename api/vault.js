@@ -3,11 +3,11 @@
 // repeats the list the Worker already gives the owner, so the phone and the AI agree on what exists.
 import { checkAnyToken, getJwks } from '../lib/img.js';
 import { vaultList, vaultDelete, vaultCheck } from '../lib/web.js';
+import { isOwnerPayload } from '../lib/owner.js';
 
-// The owner's own account, and nobody else.
+// The owner's own account, and nobody else — the same rule the chat uses, from one place.
 function isOwner(payload) {
-  return !!(payload && String(payload.email || '').toLowerCase() === 'ayophussam21@gmail.com'
-    && payload.email_verified === true);
+  return isOwnerPayload(payload);
 }
 
 export default async function handler(req, res) {
